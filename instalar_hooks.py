@@ -19,6 +19,8 @@ EVENTOS = {                        # evento -> matcher (None = todos)
     "Notification": None,
     "PreToolUse": "AskUserQuestion",
     "Stop": None,
+    "SessionStart": None,
+    "PreCompact": None,
     "SessionEnd": None,
 }
 

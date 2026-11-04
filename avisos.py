@@ -101,3 +101,79 @@ def ocioso_segundos():
         return 0.0
     agora = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
     return ((agora - info.dwTime) & 0xFFFFFFFF) / 1000.0
+
+
+# ---------------- tela cheia ----------------
+
+CLASSES_DO_SHELL = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
+
+
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD)]
+
+
+def tela_cheia():
+    """Janela em primeiro plano cobrindo o monitor inteiro (vídeo, jogo, apresentação).
+    Maximizada com moldura não conta: ela só passa da borda quando a barra de tarefas some."""
+    user32 = ctypes.windll.user32
+    user32.MonitorFromWindow.restype = ctypes.c_void_p
+    user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MonitorInfo)]
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    classe = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, classe, 256)
+    if classe.value in CLASSES_DO_SHELL:
+        return False
+    estilo = user32.GetWindowLongW(hwnd, -16)                       # GWL_STYLE
+    if user32.IsZoomed(hwnd) and estilo & (0x00C00000 | 0x00040000):  # WS_CAPTION | WS_THICKFRAME
+        return False
+    janela = wintypes.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(janela)):
+        return False
+    info = _MonitorInfo()
+    info.cbSize = ctypes.sizeof(_MonitorInfo)
+    monitor = user32.MonitorFromWindow(hwnd, 2)                     # MONITOR_DEFAULTTONEAREST
+    if not monitor or not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+        return False
+    m = info.rcMonitor
+    return janela.left <= m.left and janela.top <= m.top and janela.right >= m.right and janela.bottom >= m.bottom
+
+
+# ---------------- iniciar com o Windows ----------------
+
+CHAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
+VALOR_INICIO = "claudinho"
+
+
+def comando_de_inicio(app_py):
+    """pythonw do mesmo ambiente (sem terminal) abrindo este app.py."""
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    return f'"{pythonw if pythonw.exists() else sys.executable}" "{app_py}"'
+
+
+def inicia_com_windows(app_py):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_INICIO) as chave:
+            return winreg.QueryValueEx(chave, VALOR_INICIO)[0] == comando_de_inicio(app_py)
+    except OSError:
+        return False
+
+
+def definir_inicio_com_windows(ligado, app_py):
+    """Só para este usuário (HKCU). Devolve True se conseguiu."""
+    import winreg
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CHAVE_INICIO) as chave:
+            if ligado:
+                winreg.SetValueEx(chave, VALOR_INICIO, 0, winreg.REG_SZ, comando_de_inicio(app_py))
+            else:
+                try:
+                    winreg.DeleteValue(chave, VALOR_INICIO)
+                except FileNotFoundError:
+                    pass
+    except OSError:
+        return False
+    return True

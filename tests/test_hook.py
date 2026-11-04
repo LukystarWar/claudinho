@@ -32,7 +32,7 @@ def test_ciclo_completo(tmp_path):
 def test_eventos_que_nao_mudam_nada(tmp_path):
     hook.processar(evento("UserPromptSubmit"), tmp_path, 1.0)
     assert hook.processar(evento("Stop", stop_hook_active=True), tmp_path, 2.0) is None
-    assert hook.processar(evento("PermissionRequest", agent_id="sub"), tmp_path, 2.0) is None
+    assert hook.processar(evento("PermissionRequest", agent_id="sub"), tmp_path, 2.0) == "subagente"
     assert hook.processar(evento("PreToolUse", tool_name="Read"), tmp_path, 2.0) is None
     assert hook.processar(evento("Notification", notification_type="idle_prompt"), tmp_path, 2.0) is None
     assert hook.processar(evento("Notification", notification_type="permission_prompt"), tmp_path, 2.0) is None
@@ -93,4 +93,32 @@ def test_replace_sempre_ocupado_desiste_sem_lixo(tmp_path, monkeypatch):
     monkeypatch.setattr(hook.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError()))
     monkeypatch.setattr(hook.time, "sleep", lambda s: None)
     assert hook.processar(evento("Stop"), tmp_path, 1.0) is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_campos_novos_inicio_resumo_e_transcript(tmp_path):
+    hook.processar(evento("UserPromptSubmit", transcript_path="c:/t.jsonl"), tmp_path, 10.0)
+    hook.processar(evento("PostToolUse", tool_name="Bash"), tmp_path, 20.0)
+    hook.processar(evento("Stop", last_assistant_message="Pronto!\n\nFiz   o relatório."), tmp_path, 30.0)
+    r = ler(tmp_path)
+    assert (r["inicio"], r["transcript"], r["resumo"]) == (10.0, "c:/t.jsonl", "Pronto! Fiz o relatório.")
+    hook.processar(evento("UserPromptSubmit"), tmp_path, 40.0)
+    r = ler(tmp_path)
+    assert (r["inicio"], r["resumo"], r["transcript"]) == (40.0, "", "c:/t.jsonl")
+
+
+def test_session_start_subagente_e_compact(tmp_path):
+    assert hook.processar(evento("SessionStart", source="startup"), tmp_path, 1.0) == "aberta"
+    hook.processar(evento("UserPromptSubmit"), tmp_path, 2.0)
+    assert hook.processar(evento("PostToolUse", agent_id="sub1"), tmp_path, 3.0) == "subagente"
+    assert hook.processar(evento("PreCompact"), tmp_path, 4.0) == "compactando"
+    r = ler(tmp_path)
+    assert (r["estado"], r["ts"], r["subagente_ts"], r["compactando_ts"]) == ("trabalhando", 2.0, 3.0, 4.0)
+    hook.processar(evento("SessionStart", source="compact"), tmp_path, 5.0)   # depois do /compact
+    assert ler(tmp_path)["estado"] == "trabalhando" and ler(tmp_path)["compactando_ts"] == 0
+
+
+def test_subagente_sem_sessao_nao_cria_arquivo(tmp_path):
+    assert hook.processar(evento("PostToolUse", agent_id="x"), tmp_path, 1.0) is None
+    assert hook.processar(evento("PreCompact"), tmp_path, 1.0) is None
     assert list(tmp_path.iterdir()) == []

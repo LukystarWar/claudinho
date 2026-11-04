@@ -7,7 +7,10 @@ Visão geral, eventos e instalação: [README.md](README.md).
 
 - `hook.py` roda a cada ferramenta do Claude Code: **só biblioteca padrão**, nada de import pesado,
   nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~90 ms).
-- Lógica de estado fica em `sessoes.py` (puro, sem Qt) e tem teste em `tests/`.
+- Lógica fica em módulos puros com teste: `sessoes.py` (estado, título, Telegram) e `cenas.py`
+  (qual cena). `desenho.py` só pinta a pose; cena nova = caso em `cenas.cena` + pose em
+  `desenho.quadro` + linha no `previa.py` para conferir.
+- Todo pacote novo ganha uma chave em `app.RECURSOS` (liga e desliga pelo menu).
 - A janela nunca rouba o foco (`WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`).
 - `instalar_hooks.py` só acrescenta ou remove as entradas que apontam para este `hook.py`; os hooks do
   Claude Notifier (`~/.claude/hooks/claude-notifier-*.ps1`) ficam intactos.

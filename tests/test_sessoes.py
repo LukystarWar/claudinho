@@ -57,3 +57,41 @@ def test_frases():
     assert sessoes.frase(s) == "contabil: tem uma pergunta"
     assert sessoes.frase(s.__class__("x", "atencao", "", "contabil", "Bash", 1.0)) == "contabil: pede permissão (Bash)"
     assert sessoes.frase(s.__class__("x", "pronto", "", "contabil", "", 1.0)) == "contabil: pronto ✓"
+
+
+def test_titulo_prioridade_e_falhas(tmp_path):
+    t = tmp_path / "t.jsonl"
+    linhas = [{"type": "user", "message": {"content": "<system-reminder>x</system-reminder>"}},
+              {"type": "user", "message": {"content": [{"type": "text", "text": "Arruma o   relatório"}]}},
+              "quebrada {", {"type": "ai-title", "aiTitle": "Relatório de vendas"}]
+    t.write_text("\n".join(l if isinstance(l, str) else json.dumps(l) for l in linhas), encoding="utf-8")
+    assert sessoes.titulo(t) == "Relatório de vendas"
+    with t.open("a", encoding="utf-8") as f:
+        f.write("\n" + json.dumps({"type": "custom-title", "customTitle": "Meu nome"}))
+    assert sessoes.titulo(t) == "Meu nome"
+    t.write_text(json.dumps(linhas[1]), encoding="utf-8")
+    assert sessoes.titulo(t) == "Arruma o relatório"
+    t.write_text(json.dumps({"type": "ai-title", "aiTitle": "x" * 100}), encoding="utf-8")
+    assert len(sessoes.titulo(t)) == sessoes.TAMANHO_TITULO
+    assert sessoes.titulo(tmp_path / "nao-existe.jsonl") == "" and sessoes.titulo("") == ""
+
+
+def test_telegram_agrupado():
+    s = lambda sid, ts: sessoes.Sessao(sid, "pronto", "", sid, "", ts)
+    itens = [s("a", 950.0), s("b", 990.0), s("velho", 50.0)]
+    args = dict(ausente_seg=900, intervalo_seg=600)
+    assert sessoes.para_telegram(itens, set(), 300, 1000.0, 0, **args) == []          # ainda perto
+    enviar = sessoes.para_telegram(itens, set(), 920, 1000.0, 0, **args)
+    assert [i.id for i in enviar] == ["a", "b"]                                     # o antigo não entra
+    enviados = {i.chave for i in enviar}
+    novo = itens + [s("c", 1100.0)]
+    assert sessoes.para_telegram(novo, enviados, 1100, 1200.0, 1000.0, **args) == []  # intervalo de 10 min
+    assert [i.id for i in sessoes.para_telegram(novo, enviados, 900, 1700.0, 1000.0, **args)] == ["c"]
+
+
+def test_frase_com_titulo_e_tempo():
+    s = sessoes.Sessao("x", "trabalhando", "", "contabil", "", 100.0, inicio=10.0)
+    assert sessoes.frase(s, "Conferência", agora=250.0) == "contabil · Conferência  ⋯ 4 min"
+    assert sessoes.frase(s, com_tempo=False) == "contabil  ⋯ trabalhando"
+    pronto = sessoes.Sessao("x", "pronto", "", "contabil", "", 4000.0, inicio=10.0)
+    assert sessoes.frase(pronto) == "contabil: pronto em 1 h 06 ✓"

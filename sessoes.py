@@ -1,4 +1,4 @@
-"""Lê a pasta de sessões e resume o que o mascote deve mostrar. Sem Qt, para testar."""
+"""Lê sessões e recados e resume o que o mascote deve mostrar. Sem Qt, para testar."""
 
 import json
 import time
@@ -7,18 +7,27 @@ from pathlib import Path
 
 EXPIRA = 6 * 3600          # sessão sem evento há 6 h some (VS Code fechado sem SessionEnd)
 PARADO = 30 * 60           # "trabalhando" sem evento há 30 min provavelmente morreu
-ESTADOS = ("trabalhando", "atencao", "pronto")
+ESTADOS = ("trabalhando", "atencao", "pronto", "aberta")
 ALERTAS = ("atencao", "pronto")
+HUMORES = ("info", "pronto", "atencao")
+LINHAS_DO_TITULO = 400     # o título fica no começo do transcript, que pode ter dezenas de MB
+TAMANHO_TITULO = 60
 
 
 @dataclass(frozen=True)
 class Sessao:
     id: str
-    estado: str            # trabalhando, atencao, pronto ou parado
+    estado: str            # trabalhando, atencao, pronto, aberta ou parado
     cwd: str
     projeto: str
     ferramenta: str
     ts: float
+    evento: str = ""
+    inicio: float = 0.0
+    transcript: str = ""
+    resumo: str = ""
+    subagente_ts: float = 0.0
+    compactando_ts: float = 0.0
 
     @property
     def chave(self):
@@ -26,26 +35,103 @@ class Sessao:
         return (self.id, self.ts)
 
 
+@dataclass(frozen=True)
+class Recado:
+    """Balão pedido por um script via falar.py."""
+    id: str
+    texto: str
+    humor: str
+    ts: float
+    expira: float
+
+    @property
+    def chave(self):
+        return (self.id, self.ts)
+
+
+def _numero(dados, chave, padrao=0.0):
+    valor = dados.get(chave)
+    return float(valor) if isinstance(valor, (int, float)) and not isinstance(valor, bool) else padrao
+
+
+def _ler_json(arquivo):
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return dados if isinstance(dados, dict) else None
+
+
 def ler_sessoes(pasta, agora=None):
     """Sessões válidas da pasta, mais recentes primeiro. Arquivo ilegível ou antigo é ignorado."""
     agora = time.time() if agora is None else agora
     sessoes = []
     for arquivo in Path(pasta).glob("*.json"):
-        try:
-            dados = json.loads(arquivo.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        dados = _ler_json(arquivo)
+        if dados is None:
             continue
-        if not isinstance(dados, dict):
-            continue
-        estado, ts = dados.get("estado"), dados.get("ts")
-        if estado not in ESTADOS or not isinstance(ts, (int, float)) or agora - ts > EXPIRA:
+        estado, ts = dados.get("estado"), _numero(dados, "ts", None)
+        if estado not in ESTADOS or ts is None or agora - ts > EXPIRA:
             continue
         if estado == "trabalhando" and agora - ts > PARADO:
             estado = "parado"
-        sessoes.append(Sessao(arquivo.stem, estado, str(dados.get("cwd") or ""),
-                              str(dados.get("projeto") or arquivo.stem[:8]),
-                              str(dados.get("ferramenta") or ""), float(ts)))
+        texto = lambda k: str(dados.get(k) or "")
+        sessoes.append(Sessao(arquivo.stem, estado, texto("cwd"), texto("projeto") or arquivo.stem[:8],
+                              texto("ferramenta"), ts, texto("evento"), _numero(dados, "inicio", ts),
+                              texto("transcript"), texto("resumo"), _numero(dados, "subagente_ts"),
+                              _numero(dados, "compactando_ts")))
     return sorted(sessoes, key=lambda s: s.ts, reverse=True)
+
+
+def ler_recados(pasta, agora=None):
+    """(recados válidos do mais antigo ao mais novo, arquivos vencidos ou quebrados para apagar)."""
+    agora = time.time() if agora is None else agora
+    validos, lixo = [], []
+    for arquivo in Path(pasta).glob("*.json"):
+        dados = _ler_json(arquivo)
+        texto = str(dados.get("texto") or "").strip() if dados else ""
+        ts, expira = (_numero(dados, "ts", None), _numero(dados, "expira", None)) if dados else (None, None)
+        if not texto or ts is None or expira is None or expira <= agora:
+            lixo.append(arquivo)
+            continue
+        humor = dados.get("humor") if dados.get("humor") in HUMORES else "info"
+        validos.append(Recado(arquivo.stem, texto[:200], humor, ts, expira))
+    return sorted(validos, key=lambda r: r.ts), lixo
+
+
+def titulo(transcript):
+    """Título da conversa: custom-title > ai-title > primeira mensagem do usuário. "" se não houver."""
+    personalizado = automatico = primeira = ""
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as arquivo:
+            for i, linha in enumerate(arquivo):
+                if i >= LINHAS_DO_TITULO:
+                    break
+                try:
+                    registro = json.loads(linha)
+                except ValueError:
+                    continue
+                if not isinstance(registro, dict):
+                    continue
+                tipo = registro.get("type")
+                if tipo == "custom-title" and registro.get("customTitle"):
+                    personalizado = str(registro["customTitle"])
+                elif tipo == "ai-title" and registro.get("aiTitle"):
+                    automatico = str(registro["aiTitle"])
+                elif tipo == "user" and not primeira:
+                    primeira = _texto_do_usuario(registro.get("message"))
+    except (OSError, TypeError):
+        return ""
+    escolhido = " ".join((personalizado or automatico or primeira).split())
+    return escolhido if len(escolhido) <= TAMANHO_TITULO else escolhido[:TAMANHO_TITULO - 1] + "…"
+
+
+def _texto_do_usuario(mensagem):
+    conteudo = mensagem.get("content") if isinstance(mensagem, dict) else None
+    if isinstance(conteudo, list):
+        conteudo = next((c.get("text") for c in conteudo if isinstance(c, dict) and c.get("type") == "text"), "")
+    conteudo = str(conteudo or "").strip()
+    return "" if conteudo.startswith("<") else conteudo         # <system-reminder>, <ide_selection>...
 
 
 def pendentes(sessoes, vistos):
@@ -69,12 +155,39 @@ def novos_alertas(sessoes, conhecidos):
     return [s for s in sessoes if s.estado in ALERTAS and s.chave not in conhecidos]
 
 
-def frase(sessao):
-    """Texto do balão e do Telegram."""
+def para_telegram(itens, enviados, ocioso, agora, ultimo_envio, ausente_seg, intervalo_seg):
+    """O que mandar agora: só com você longe há ausente_seg, uma mensagem a cada intervalo_seg,
+    juntando o que surgiu durante a ausência e ainda não foi enviado."""
+    if ocioso < ausente_seg or agora - ultimo_envio < intervalo_seg:
+        return []
+    desde = agora - ocioso
+    return [i for i in itens if i.chave not in enviados and i.ts >= desde]
+
+
+def duracao(segundos):
+    segundos = max(0, int(segundos))
+    if segundos < 60:
+        return f"{segundos} s"
+    if segundos < 3600:
+        return f"{segundos // 60} min"
+    return f"{segundos // 3600} h {segundos % 3600 // 60:02d}"
+
+
+def frase(sessao, titulo_conversa="", agora=None, com_tempo=True):
+    """Texto do balão e do Telegram: "projeto · título: pronto em 12 min ✓"."""
+    nome = sessao.projeto + (f" · {titulo_conversa}" if titulo_conversa else "")
+    if sessao.estado == "trabalhando":
+        if not com_tempo:
+            return f"{nome}  ⋯ trabalhando"
+        agora = time.time() if agora is None else agora
+        return f"{nome}  ⋯ {duracao(agora - sessao.inicio)}"
     if sessao.estado == "pronto":
-        return f"{sessao.projeto}: pronto ✓"
-    if sessao.ferramenta == "AskUserQuestion":
-        return f"{sessao.projeto}: tem uma pergunta"
-    if sessao.ferramenta:
-        return f"{sessao.projeto}: pede permissão ({sessao.ferramenta})"
-    return f"{sessao.projeto}: precisa de você"
+        gasto = sessao.ts - sessao.inicio if sessao.inicio > 0 else 0      # 0 = início desconhecido
+        return f"{nome}: pronto em {duracao(gasto)} ✓" if com_tempo and gasto >= 1 else f"{nome}: pronto ✓"
+    if sessao.estado == "atencao":
+        if sessao.ferramenta == "AskUserQuestion":
+            return f"{nome}: tem uma pergunta"
+        if sessao.ferramenta:
+            return f"{nome}: pede permissão ({sessao.ferramenta})"
+        return f"{nome}: precisa de você"
+    return f"{nome}: {'parado há muito tempo' if sessao.estado == 'parado' else 'aberta'}"
