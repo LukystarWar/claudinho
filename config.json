@@ -1,0 +1,10 @@
+{
+  "_ajuda": "som_*: .wav tocado quando uma sessão termina ou pede algo. telegram: avisa se você estiver longe do teclado há ausente_minutos. tamanho_pixel: tamanho do mascote.",
+  "som": true,
+  "som_pronto": "C:/Windows/Media/Windows Notify System Generic.wav",
+  "som_atencao": "C:/Windows/Media/Windows Exclamation.wav",
+  "telegram": true,
+  "telegram_script": "c:/xampp/htdocs/telegram-api/telegram.py",
+  "ausente_minutos": 5,
+  "tamanho_pixel": 6
+}

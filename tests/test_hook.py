@@ -1,0 +1,69 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import hook
+import instalar_hooks
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def ler(pasta, sid="s1"):
+    return json.loads((pasta / f"{sid}.json").read_text(encoding="utf-8"))
+
+
+def evento(nome, **extra):
+    return {"session_id": "s1", "cwd": "c:/xampp/htdocs/contabil", "hook_event_name": nome, **extra}
+
+
+def test_ciclo_completo(tmp_path):
+    assert hook.processar(evento("UserPromptSubmit"), tmp_path, 1.0) == "trabalhando"
+    assert hook.processar(evento("PermissionRequest", tool_name="Bash"), tmp_path, 2.0) == "atencao"
+    assert ler(tmp_path)["ferramenta"] == "Bash"
+    assert hook.processar(evento("PostToolUse", tool_name="Bash"), tmp_path, 3.0) == "trabalhando"
+    assert hook.processar(evento("Stop"), tmp_path, 4.0) == "pronto"
+    registro = ler(tmp_path)
+    assert registro["projeto"] == "contabil" and registro["ts"] == 4.0
+    assert hook.processar(evento("SessionEnd"), tmp_path, 5.0) == "fim"
+    assert not (tmp_path / "s1.json").exists()
+
+
+def test_eventos_que_nao_mudam_nada(tmp_path):
+    hook.processar(evento("UserPromptSubmit"), tmp_path, 1.0)
+    assert hook.processar(evento("Stop", stop_hook_active=True), tmp_path, 2.0) is None
+    assert hook.processar(evento("PermissionRequest", agent_id="sub"), tmp_path, 2.0) is None
+    assert hook.processar(evento("PreToolUse", tool_name="Read"), tmp_path, 2.0) is None
+    assert hook.processar(evento("Notification", notification_type="idle_prompt"), tmp_path, 2.0) is None
+    assert hook.processar(evento("Notification", notification_type="permission_prompt"), tmp_path, 2.0) is None
+    assert hook.processar(evento("SubagentStop"), tmp_path, 2.0) is None
+    assert ler(tmp_path)["estado"] == "trabalhando"
+
+
+def test_pergunta_conta_como_atencao(tmp_path):
+    assert hook.processar(evento("PreToolUse", tool_name="AskUserQuestion"), tmp_path, 1.0) == "atencao"
+
+
+def test_session_id_perigoso_e_ignorado(tmp_path):
+    for sid in ("../fora", "a/b", "", None, "x" * 200):
+        assert hook.processar({"session_id": sid, "hook_event_name": "Stop"}, tmp_path, 1.0) is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_entrada_lixo_nao_quebra_e_sai_com_zero(tmp_path):
+    for entrada in (b"", b"{nao e json", b"[1, 2]", b'{"session_id": 5}'):
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "hook.py")], input=entrada,
+                           capture_output=True, env={"CLAUDINHO_DADOS": str(tmp_path), "SYSTEMROOT": "C:\\Windows"})
+        assert r.returncode == 0 and r.stdout == b"" and r.stderr == b""
+
+
+def test_instalador_preserva_outros_hooks_e_remove_so_os_seus():
+    outro = {"hooks": [{"type": "command", "command": "powershell -File notifier.ps1"}]}
+    config = {"model": "opus", "hooks": {"Stop": [outro]}}
+    instalado = instalar_hooks.aplicar(json.loads(json.dumps(config)), True)
+    assert instalado["hooks"]["Stop"][0] == outro and len(instalado["hooks"]["Stop"]) == 2
+    assert instalado["hooks"]["PreToolUse"][0]["matcher"] == "AskUserQuestion"
+    de_novo = instalar_hooks.aplicar(json.loads(json.dumps(instalado)), True)
+    assert len(de_novo["hooks"]["Stop"]) == 2                      # instalar duas vezes não duplica
+    removido = instalar_hooks.aplicar(de_novo, False)
+    assert removido == config

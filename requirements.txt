@@ -1,0 +1,2 @@
+# Só QtCore, QtGui e QtWidgets: o Essentials basta. O hook.py não precisa de nada (só biblioteca padrão).
+PySide6-Essentials>=6.11.0
