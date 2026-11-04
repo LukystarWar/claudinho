@@ -67,3 +67,30 @@ def test_instalador_preserva_outros_hooks_e_remove_so_os_seus():
     assert len(de_novo["hooks"]["Stop"]) == 2                      # instalar duas vezes não duplica
     removido = instalar_hooks.aplicar(de_novo, False)
     assert removido == config
+
+
+def test_projeto_e_a_pasta_do_inicio_mesmo_depois_de_cd(tmp_path):
+    hook.processar(evento("UserPromptSubmit", cwd="c:/xampp/htdocs/relatorios-totvs"), tmp_path, 1.0)
+    hook.processar(evento("PostToolUse", cwd="c:/xampp/htdocs/relatorios-totvs/treinamentos/x"), tmp_path, 2.0)
+    assert ler(tmp_path)["projeto"] == "relatorios-totvs"
+
+
+def test_replace_ocupado_tenta_de_novo_e_nao_deixa_tmp(tmp_path, monkeypatch):
+    original, falhas = hook.os.replace, {"n": 0}
+
+    def ocupado(origem, destino):
+        if falhas["n"] < 3:                      # o app está lendo o arquivo nas 3 primeiras tentativas
+            falhas["n"] += 1
+            raise PermissionError("em uso")
+        original(origem, destino)
+
+    monkeypatch.setattr(hook.os, "replace", ocupado)
+    assert hook.processar(evento("Stop"), tmp_path, 1.0) == "pronto"
+    assert [a.name for a in tmp_path.iterdir()] == ["s1.json"]
+
+
+def test_replace_sempre_ocupado_desiste_sem_lixo(tmp_path, monkeypatch):
+    monkeypatch.setattr(hook.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError()))
+    monkeypatch.setattr(hook.time, "sleep", lambda s: None)
+    assert hook.processar(evento("Stop"), tmp_path, 1.0) is None
+    assert list(tmp_path.iterdir()) == []

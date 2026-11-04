@@ -57,7 +57,8 @@ def processar(dados, pasta, agora):
     if estado is None:
         return None
 
-    cwd = str(dados.get("cwd") or "")
+    # a pasta do começo da sessão é o projeto; depois o Claude pode entrar em subpastas (cd)
+    cwd = _cwd_anterior(arquivo) or str(dados.get("cwd") or "")
     registro = {
         "estado": estado,
         "cwd": cwd,
@@ -69,8 +70,23 @@ def processar(dados, pasta, agora):
     pasta.mkdir(parents=True, exist_ok=True)
     tmp = pasta / f".{sid}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(registro, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, arquivo)                                 # o app nunca lê um arquivo pela metade
-    return estado
+    # o app nunca lê um arquivo pela metade; no Windows o replace falha se ele estiver lendo bem agora
+    for _ in range(50):
+        try:
+            os.replace(tmp, arquivo)
+            return estado
+        except PermissionError:
+            time.sleep(0.01)
+    tmp.unlink(missing_ok=True)
+    return None
+
+
+def _cwd_anterior(arquivo):
+    try:
+        cwd = json.loads(arquivo.read_text(encoding="utf-8")).get("cwd")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return cwd if isinstance(cwd, str) else ""
 
 
 def main():

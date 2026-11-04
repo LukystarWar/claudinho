@@ -20,7 +20,7 @@ import sessoes
 from hook import pasta_sessoes
 
 PASTA = Path(__file__).resolve().parent
-LARGURA, ALTURA = 360, 300
+LARGURA, ALTURA = 360, 420                 # espaço para até 9 balões empilhados; o vazio é transparente
 MAX_BALOES = 4
 COR_BORDA = {"pronto": QColor("#3E9B5B"), "atencao": QColor("#E8553D")}
 FUNDO_BALAO = QColor("#FAF9F5")
@@ -156,6 +156,9 @@ class Mascote(QWidget):
         textos = [(sessoes.frase(s), s) for s in pend[:MAX_BALOES]]
         if len(pend) > MAX_BALOES:
             textos.append((f"+{len(pend) - MAX_BALOES} (botão direito no mascote para dispensar)", None))
+        # quem está trabalhando também aparece, discreto, embaixo dos alertas (o mais perto do mascote)
+        trabalhando = [s for s in self.sessoes if s.estado == "trabalhando"]
+        textos = [(f"{s.projeto}  ⋯ trabalhando", s) for s in trabalhando[:MAX_BALOES]] + textos
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setFont(self.fonte)
         fm = QFontMetrics(self.fonte)
@@ -163,11 +166,12 @@ class Mascote(QWidget):
         base = self.area_mascote.y() - 4                   # acima da folga do pulo e do "!"
         for texto, sessao in textos:
             texto = fm.elidedText(texto, Qt.ElideMiddle, LARGURA - 40)
-            w, h = fm.horizontalAdvance(texto) + 22, fm.height() + 12
+            discreto = sessao is not None and sessao.estado == "trabalhando"
+            w, h = fm.horizontalAdvance(texto) + 22, fm.height() + (6 if discreto else 12)
             caixa = QRectF(LARGURA - w - 6, base - h, w, h)
             borda = COR_BORDA.get(sessao.estado if sessao else "", QColor("#8A8780"))
-            p.setPen(QPen(borda, 2))
-            p.setBrush(FUNDO_BALAO)
+            p.setPen(QPen(borda, 1 if discreto else 2))
+            p.setBrush(QColor(245, 244, 239, 200) if discreto else FUNDO_BALAO)
             p.drawRoundedRect(caixa, 8, 8)
             p.setPen(COR_TEXTO)
             p.drawText(caixa, Qt.AlignCenter, texto)
