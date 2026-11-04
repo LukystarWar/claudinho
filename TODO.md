@@ -57,6 +57,8 @@ Outros projetos parecidos não concorrem diretamente: [pet-clawd](https://github
 - [ ] README público: GIF de demonstração, instalação em 3 passos, o que ele faz e o que não faz.
 - [ ] **PRIVACIDADE.md:** o que é lido (estado das sessões, título do transcript, resumo da resposta)
       e o que pode sair do computador (só os notificadores que a pessoa ligar).
+- [ ] Seção "Como foi feito" no README: desenvolvido com o Claude Code, o que foi decisão e revisão humana
+      (os commits não levam trailer de IA; os 9 primeiros levam e ficam como estão).
 - [ ] CLAUDE.md para quem contribui com IA: camadas, regras do hook, receita de cena.
 - [ ] Atualizar ARQUITETURA e ANIMACOES para a nova estrutura.
 
