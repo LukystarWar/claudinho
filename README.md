@@ -3,7 +3,9 @@
 Mascote em pixel art que fica no canto da tela e mostra o que cada sessão do Claude Code está fazendo,
 para trabalhar com o VS Code minimizado.
 
-![todas as cenas](previa.png) <!-- gere com: .\.venv\Scripts\python previa.py -->
+![todas as cenas](previa.png)
+
+Documentação: [arquitetura](docs/ARQUITETURA.md) · [mapa de animações](docs/ANIMACOES.md) · [histórico](CHANGELOG.md)
 
 ## O que ele mostra
 

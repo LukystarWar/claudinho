@@ -1,12 +1,14 @@
 # claudinho
 
 Mascote de área de trabalho (PySide6-Essentials, Windows) que mostra o estado das sessões do Claude Code.
-Visão geral, eventos e instalação: [README.md](README.md).
+Visão geral e instalação: [README.md](README.md). Fluxo, formatos, como estender e armadilhas:
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md). Cenas: [docs/ANIMACOES.md](docs/ANIMACOES.md).
+Registrar mudanças no [CHANGELOG.md](CHANGELOG.md).
 
 ## Regras
 
 - `hook.py` roda a cada ferramenta do Claude Code: **só biblioteca padrão**, nada de import pesado,
-  nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~90 ms).
+  nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~80 ms).
 - Lógica fica em módulos puros com teste: `sessoes.py` (estado, título, Telegram) e `cenas.py`
   (qual cena). `desenho.py` só pinta a pose; cena nova = caso em `cenas.cena` + pose em
   `desenho.quadro` + linha no `previa.py` para conferir.
