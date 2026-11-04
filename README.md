@@ -10,7 +10,9 @@ para trabalhar com o VS Code minimizado.
 | precisa de você (permissão ou pergunta) | pula com um "!" | balão vermelho + som |
 | ocioso | respira e pisca | nenhum |
 
-- **Clique no balão** (ou no mascote): abre o VS Code daquele projeto e marca como visto.
+- **Clique no balão** (ou no mascote): traz para a frente a janela do VS Code já aberta (a que tem o
+  nome do projeto no título; senão, a usada por último) e marca como visto. Só abre uma janela nova se
+  não houver nenhum VS Code aberto.
 - **Botão direito no balão:** dispensa só ele. **Botão direito no mascote:** menu (dispensar tudo,
   silenciar, esconder, sair). Arraste o mascote para mudar de lugar.
 - **Passe o mouse no mascote:** lista todas as sessões.

@@ -130,7 +130,7 @@ class Mascote(QWidget):
 
     def abrir(self, sessao):
         self.vistos.add(sessao.chave)
-        avisos.abrir_vscode(sessao.cwd)
+        avisos.focar_vscode(sessao.projeto, sessao.cwd)
         self.atualizar()
 
     def dispensar(self, sessao=None):
