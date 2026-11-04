@@ -15,7 +15,10 @@ Outros projetos parecidos não concorrem diretamente: [pet-clawd](https://github
 (Mac, chat com o pet, não lê sessões), [clawd-pet](https://github.com/abderrahimghazali/clawd-pet)
 (galeria de SVGs) e [clawd-desktop](https://github.com/Adriyache32/clawd-desktop) (Linux/GTK).
 
-- [ ] Escolher um caminho:
+- [x] **Decidido em 2026-11-03: caminho A.** O usuário achou o nosso mais bonito e refinado; vamos publicar
+      e divulgar com vídeo. O personagem original precisa ser tão carismático quanto o atual (é o trabalho
+      criativo principal da publicação).
+- Caminhos que foram considerados:
   - **A. Alternativa leve:** Python puro (~2 mil linhas contra um app Electron), PT-BR primeiro,
     fácil de mexer (mapa de animações, `falar.py` para qualquer script), personagem original.
   - **B. Contribuir no Clawd on Desk:** levar o que temos de diferente (cena por ferramenta, recados de
