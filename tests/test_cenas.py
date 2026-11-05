@@ -12,7 +12,7 @@ def test_ciclo_trabalhando_e_atencao():
 
 
 def test_cena_da_ferramenta_dura_8_s():
-    for ferramenta, esperado in (("Bash", "terminal"), ("Grep", "lupa"), ("Write", "lapis"),
+    for ferramenta, esperado in (("Bash", "terminal"), ("Grep", "detetive"), ("Write", "lapis"),
                                  ("WebFetch", "globo"), ("mcp__github__x", "antena"), ("Agent", "clones")):
         assert cenas.cena(C("trabalhando", 100, 99, ferramenta=ferramenta, ferramenta_ts=95)) == esperado
     assert cenas.cena(C("trabalhando", 100, 99, ferramenta="Bash", ferramenta_ts=80)) == "digitando"

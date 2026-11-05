@@ -95,3 +95,47 @@ def test_frase_com_titulo_e_tempo():
     assert sessoes.frase(s, com_tempo=False) == "contabil  ⋯ trabalhando"
     pronto = sessoes.Sessao("x", "pronto", "", "contabil", "", 4000.0, inicio=10.0)
     assert sessoes.frase(pronto) == "contabil: pronto em 1 h 06 ✓"
+
+
+def test_partes_do_balao():
+    s = sessoes.Sessao("x", "trabalhando", "", "contabil", "", 100.0, inicio=10.0)
+    assert sessoes.partes_balao(s, "Conferência", agora=250.0) == ("contabil · Conferência", "4 min")
+    assert sessoes.partes_balao(s, com_tempo=False) == ("contabil", "trabalhando")
+    pronto = sessoes.Sessao("x", "pronto", "", "contabil", "", 4000.0, inicio=10.0)
+    assert sessoes.partes_balao(pronto) == ("contabil", "pronto · 1 h 06")
+    assert sessoes.partes_balao(sessoes.Sessao("x", "atencao", "", "contabil", "Bash", 1.0)) == ("contabil", "permissão: Bash")
+    assert sessoes.partes_balao(sessoes.Sessao("x", "atencao", "", "contabil", "AskUserQuestion", 1.0))[1] == "pergunta"
+
+
+def test_uso_de_contexto_pela_ultima_resposta(tmp_path):
+    t = tmp_path / "t.jsonl"
+    uso = lambda n, modelo="claude-opus-5-5": json.dumps({"type": "assistant", "message": {
+        "model": modelo, "usage": {"input_tokens": 2, "cache_read_input_tokens": n, "cache_creation_input_tokens": 98}}})
+    t.write_text("\n".join([uso(1000), uso(399_900), json.dumps({"type": "user", "message": {}}), "{quebrada"]),
+                 encoding="utf-8")
+    assert sessoes.uso_contexto(t) == (400_000, 0.4)
+    assert sessoes.uso_contexto(t, configurado=200_000) == (400_000, 1.0)
+    t.write_text(uso(49_900, "claude-haiku-5-5"), encoding="utf-8")
+    assert sessoes.uso_contexto(t) == (50_000, 0.25)
+    assert sessoes.uso_contexto(tmp_path / "nao-existe.jsonl") is None
+
+
+def test_historico_e_placar(tmp_path):
+    h = tmp_path / "historico.jsonl"
+    linhas = [{"ts": 100.0, "inicio": 40.0, "projeto": "a"}, {"ts": 5000.0, "inicio": 4000.0, "projeto": "b"},
+              {"ts": 6000.0, "inicio": 0, "projeto": "c"}]
+    h.write_text("\n".join(json.dumps(l) for l in linhas) + "\nlixo\n", encoding="utf-8")
+    hist = sessoes.ler_historico(h)
+    assert [i["projeto"] for i in hist] == ["c", "b", "a"]
+    assert sessoes.placar(hist, 1000.0) == (2, 1000.0)
+    assert sessoes.frase_placar(2, 1000.0) == "hoje: 2 tarefas, 16 min de Claude"
+    assert sessoes.frase_placar(0, 0) == "hoje ainda não teve tarefa concluída"
+    assert sessoes.ler_historico(tmp_path / "nada.jsonl") == []
+
+
+def test_le_campos_novos_da_sessao(tmp_path):
+    (tmp_path / "s.json").write_text(json.dumps({
+        "estado": "atencao", "ts": 100.0, "projeto": "p", "reacao": "commit", "reacao_ts": 99.0,
+        "modo": "plan", "detalhe": "git push", "tarefas": [2, 5]}), encoding="utf-8")
+    s = sessoes.ler_sessoes(tmp_path, agora=110.0)[0]
+    assert (s.reacao, s.reacao_ts, s.modo, s.detalhe, s.tarefas) == ("commit", 99.0, "plan", "git push", (2, 5))

@@ -11,29 +11,49 @@ Documentação: [arquitetura](docs/ARQUITETURA.md) · [mapa de animações](docs
 
 | Estado | O mascote | Aviso |
 |---|---|---|
-| trabalhando | digita, vira monitor, pensa; ou a cena da ferramenta (terminal, lupa, lápis, globo, antena, clones) | balão cinza com título e tempo |
-| pronto | acena, confete (fogos se passou de 10 min) | balão verde "pronto em 12 min ✓" + som |
-| precisa de você | pula com "!", olha o relógio batendo o pé, desconjunta | balão vermelho + som |
+| trabalhando | digita, vira monitor, pensa; ou a cena da ferramenta (terminal, detetive, lápis, globo, antena, clones) | balão grafite com pontinhos andando, título e tempo |
+| pronto | acena, confete (fogos se passou de 10 min) | balão verde "✓ … pronto · 12 min" + som |
+| precisa de você | pula com "!", olha o relógio batendo o pé, desconjunta | balão vermelho "! … pergunta" ou "permissão: Bash" + som |
 | ocioso | respira, olha em volta, espreguiça, boceja, café de manhã, cochila | nenhum |
 
 Extras: acena "oi" quando uma sessão abre, varre durante o `/compact`, sua em tarefa longa, faz malabares
 com 3 sessões ou mais, touca à noite e gorro em dezembro. Cada outra sessão trabalhando ganha um mini
 claudinho ao lado.
 
+Reage ao que o Claude faz: comemora teste que passou, fica x_x com teste que falhou, faz cara de dor
+quando uma ferramenta falha, bate um carimbo no `git commit` e solta um foguete no `git push`. No modo
+plano segura uma prancheta com mapa; com lista de tarefas, risca os itens.
+
+No dia a dia: diz bom dia quando você volta depois de 30 min, sugere pausa e água depois de 50 min de
+uso contínuo, mostra o placar do dia às 18h ("hoje: 14 tarefas, 3 h 20 de Claude"), abre guarda-chuva
+quando chove em Rio Branco e se abana no calor (Open-Meteo), usa chapéu de festa no seu aniversário
+(`aniversario` no config), chapéu de palha em junho e óculos escuros na sexta à tarde. Sons próprios
+8-bit (`sons/`, gerados por `tools/gerar_sons.py`).
+
+**Balões:** cor do estado no fundo inteiro; barrinha na base com quanto da janela de contexto a sessão
+já ocupa (verde, âmbar acima de 70%, vermelha acima de 85%). Mouse em cima do balão vermelho mostra o
+comando que espera aprovação; no verde, o resumo da resposta.
+
 ## Mouse
 
 - **Clique no balão** (ou no mascote): traz para a frente a janela do VS Code já aberta (a que tem o
   nome do projeto no título; senão, a usada por último) e marca como visto.
 - **Botão direito no balão:** dispensa só ele. **Botão direito no mascote:** menu.
-- Passar o mouse faz carinho; arrastar muda o lugar; duplo clique faz ele dançar; clique sem aviso
-  pendente dá um susto nele. Passe o mouse para ver todas as sessões e o resumo da última resposta.
+- Passar o mouse faz carinho; arrastar muda o lugar; soltar arrastando rápido arremessa (ele quica nas
+  bordas e cai na barra); duplo clique faz ele dançar; clique sem aviso pendente dá um susto nele. Os
+  olhos seguem o mouse quando ele chega perto. Passe o mouse para ver todas as sessões.
+- **Ctrl+Alt+C** (config `atalho`), de qualquer lugar: vai para a sessão que precisa de você; sem
+  nenhuma, para a mais recente.
 
 ## Recursos (liga e desliga)
 
 No menu (bandeja ou botão direito) em **Recursos**, ou em `config.json` → `recursos`:
 animação por ferramenta, interação, comemoração, mini claudinhos, ambiente, extras, título e tempo,
 sumir em tela cheia, modo discreto (espia da borda depois de 10 min sem nada), andar pela barra,
-recados do `falar.py`. O menu também tem **Iniciar com o Windows** e **Silenciar**.
+recados do `falar.py`, reações, medidor de contexto, placar e pausa, clima, datas especiais. O menu também
+tem **Não perturbe** (30 min, 1 h ou até desligar: só os balões vermelhos aparecem e tocam, e ele põe
+fones de ouvido), **Últimas tarefas** (as 10 últimas, clicar abre o VS Code), **Placar de hoje**,
+**Iniciar com o Windows** e **Silenciar**.
 
 ## Telegram
 

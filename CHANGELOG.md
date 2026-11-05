@@ -1,5 +1,48 @@
 # Histórico de versões
 
+## Não lançado
+
+### Animações
+- Detetive: chapéu de caçador xadrez, cachimbo com fumaça e lupa de latão lendo a tela em linhas, da
+  esquerda para a direita, com pausa para pensar no fim da página. Substitui a lupa simples em
+  Read/Grep/Glob e entra como gesto ocioso de 7 s (chave `extras`).
+
+### Balões
+- Fundo inteiro na cor do estado, não só a borda: grafite com pontinhos andando (trabalhando), verde
+  com ✓ (pronto), vermelho com ! (precisa de você), azul (recado). Texto branco.
+- Mais compactos: largura máxima de 300 px, o título é cortado no fim e o status curto ("2 min",
+  "pronto · 24 s", "permissão: Bash") fica sempre inteiro, em negrito, à direita
+  (`sessoes.partes_balao`).
+- Barrinha de contexto na base do balão da sessão (verde, âmbar acima de 70%, vermelha acima de 85%),
+  lida do fim do transcript (chave `contexto`).
+- Mouse em cima do balão: o comando que a permissão quer rodar, o resumo da resposta, a última
+  ferramenta, tarefas e contexto.
+
+### Reações ao que o Claude faz (chave `reacoes`)
+- Teste que passou (pytest, unittest, npm test, vitest, jest, phpunit, go/cargo test): comemora com ✓.
+  Teste que falhou: olhos x_x e nuvenzinha chovendo. Ferramenta que falhou: cara de dor e curativo.
+- `git commit`: carimbo batendo no papel. `git push`: foguetinho subindo.
+- Modo plano: prancheta com mapa. TodoWrite/TaskCreate/TaskUpdate: prancheta riscando a lista.
+
+### Dia a dia
+- Placar do dia às 18h (`fim_expediente`) e no menu; menu **Últimas tarefas** com as 10 últimas.
+- **Não perturbe** (30 min, 1 h, até desligar): só balão vermelho aparece e toca; ele põe fones.
+- Atalho global **Ctrl+Alt+C** (`atalho`): vai para a sessão que precisa de você.
+- Pausa e água depois de 50 min de uso contínuo (`pausa_minutos`); bom dia, boa tarde ou boa noite
+  ao voltar depois de 30 min longe.
+- Olhos seguem o mouse; arremessar (soltar arrastando rápido) faz ele voar, bater nas bordas e quicar.
+- Clima de Rio Branco pelo Open-Meteo (sem chave, só as coordenadas): guarda-chuva na chuva, leque no
+  calor (chave `clima`).
+- Datas (chave `datas`): chapéu de festa no aniversário (`aniversario`, dd/mm), chapéu de palha em
+  junho, óculos escuros na sexta à tarde.
+- Sons próprios 8-bit em `sons/` (`tools/gerar_sons.py`); `som_*` vazio no config usa esses.
+
+### Implantação
+- Rodar `C:\Python313\python.exe instalar_hooks.py` de novo: entra o evento `PostToolUseFailure`
+  (faz backup do settings.json e não mexe em outros hooks). Para desfazer: `--remover` e instalar a
+  versão anterior.
+- O hook passa a gravar `%LOCALAPPDATA%\claudinho\historico.jsonl` (uma linha por tarefa concluída).
+
 ## 0.3.0 (2026-11-03): animações, título e tempo, recados
 
 ### Animações

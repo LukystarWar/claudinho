@@ -89,6 +89,63 @@ def telegram(script, texto):
     return True
 
 
+# ---------------- atalho global ----------------
+
+WM_HOTKEY = 0x0312
+ID_ATALHO = 0xC1A0
+MODIFICADORES = {"ctrl": 0x0002, "alt": 0x0001, "shift": 0x0004, "win": 0x0008}
+SEM_REPETIR = 0x4000                            # MOD_NOREPEAT
+
+
+def ler_atalho(texto):
+    """"ctrl+alt+c" -> (modificadores, tecla virtual) ou None se não der para entender."""
+    partes = [p.strip().lower() for p in str(texto or "").split("+") if p.strip()]
+    if len(partes) < 2:
+        return None
+    *mods, tecla = partes
+    if any(m not in MODIFICADORES for m in mods):
+        return None
+    if len(tecla) == 1 and tecla.isalnum():
+        vk = ord(tecla.upper())
+    elif tecla.startswith("f") and tecla[1:].isdigit() and 1 <= int(tecla[1:]) <= 12:
+        vk = 0x70 + int(tecla[1:]) - 1
+    else:
+        return None
+    return sum(MODIFICADORES[m] for m in set(mods)), vk
+
+
+def registrar_atalho(hwnd, texto):
+    """Registra o atalho global para esta janela. False se inválido ou se outro programa já usa."""
+    lido = ler_atalho(texto)
+    if not lido:
+        return False
+    user32 = ctypes.windll.user32
+    user32.UnregisterHotKey(wintypes.HWND(hwnd), ID_ATALHO)
+    return bool(user32.RegisterHotKey(wintypes.HWND(hwnd), ID_ATALHO, lido[0] | SEM_REPETIR, lido[1]))
+
+
+def eh_atalho(endereco_msg):
+    """A mensagem nativa (MSG*) que o Qt entrega no nativeEvent é o nosso atalho?"""
+    msg = wintypes.MSG.from_address(int(endereco_msg))
+    return msg.message == WM_HOTKEY and msg.wParam == ID_ATALHO
+
+
+# ---------------- clima ----------------
+
+def buscar_clima(latitude, longitude):
+    """Tempo agora pelo Open-Meteo (sem chave). Só manda as coordenadas. None se falhar."""
+    import json
+    import urllib.request
+    url = ("https://api.open-meteo.com/v1/forecast?latitude={:.2f}&longitude={:.2f}"
+           "&current=apparent_temperature,precipitation,weather_code").format(latitude, longitude)
+    pedido = urllib.request.Request(url, headers={"User-Agent": "claudinho"})
+    try:
+        with urllib.request.urlopen(pedido, timeout=8) as resposta:
+            return json.loads(resposta.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 class _LastInput(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 

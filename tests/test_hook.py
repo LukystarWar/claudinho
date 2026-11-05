@@ -118,6 +118,46 @@ def test_session_start_subagente_e_compact(tmp_path):
     assert ler(tmp_path)["estado"] == "trabalhando" and ler(tmp_path)["compactando_ts"] == 0
 
 
+def test_reacao_a_testes_git_e_erro():
+    bash = lambda cmd: {"command": cmd}
+    r = hook.reacao
+    assert r("PostToolUse", "Bash", bash("python -m pytest -q"), {"stdout": "34 passed in 1.8s"}) == "teste_ok"
+    assert r("PostToolUse", "Bash", bash("pytest -q | tail -3"), {"stdout": "1 failed, 3 passed"}) == "teste_falhou"
+    assert r("PostToolUse", "Bash", bash("python -m unittest discover"), {"stderr": "Ran 5 tests\n\nOK"}) == "teste_ok"
+    assert r("PostToolUse", "Bash", bash("npm test"), {"stdout": "Tests:  2 passed, 2 total"}) == "teste_ok"
+    assert r("PostToolUseFailure", "Bash", bash("npm run test"), erro="Exit code 1") == "teste_falhou"
+    assert r("PostToolUseFailure", "Bash", bash("ls nada"), erro="Exit code 2") == "erro"
+    assert r("PostToolUseFailure", "Edit", {"file_path": "x"}, erro="String not found") == "erro"
+    assert r("PostToolUseFailure", "Bash", bash("pytest"), interrompido=True) == ""
+    assert r("PostToolUse", "Bash", bash('git add -A && git commit -m "x"'), {"stdout": "[main 1a2b] x"}) == "commit"
+    assert r("PostToolUse", "Bash", bash("git commit -m x"), {"stdout": "nothing to commit"}) == ""
+    assert r("PostToolUse", "Bash", bash("git commit -m x && git push origin main"), {}) == "push"
+    assert r("PostToolUse", "PowerShell", bash("git push"), "") == "push"
+    assert r("PostToolUse", "Bash", bash("echo git; ls push"), {}) == ""
+    assert r("PostToolUse", "Read", {"file_path": "pytest.ini"}, "") == ""
+
+
+def test_hook_guarda_reacao_modo_detalhe_e_tarefas(tmp_path):
+    hist = tmp_path / "historico.jsonl"
+    pasta = tmp_path / "sessoes"
+    hook.processar(evento("UserPromptSubmit", permission_mode="plan"), pasta, 1.0, hist)
+    hook.processar(evento("PostToolUseFailure", tool_name="Bash", tool_input={"command": "pytest"},
+                          error="Exit code 1"), pasta, 2.0, hist)
+    r = ler(pasta)
+    assert (r["estado"], r["reacao"], r["reacao_ts"], r["modo"]) == ("trabalhando", "teste_falhou", 2.0, "plan")
+    hook.processar(evento("PermissionRequest", tool_name="Bash", tool_input={"command": "rm -rf  build\n"},
+                          permission_mode="default"), pasta, 3.0, hist)
+    r = ler(pasta)
+    assert (r["detalhe"], r["reacao"], r["modo"]) == ("rm -rf build", "teste_falhou", "default")
+    todos = [{"status": "completed"}, {"status": "in_progress"}, {"status": "pending"}]
+    hook.processar(evento("PostToolUse", tool_name="TodoWrite", tool_input={"todos": todos}), pasta, 4.0, hist)
+    assert ler(pasta)["tarefas"] == [1, 3] and ler(pasta)["detalhe"] == ""
+    assert not hist.exists()
+    hook.processar(evento("Stop", transcript_path="c:/t.jsonl"), pasta, 9.0, hist)
+    linha = json.loads(hist.read_text(encoding="utf-8"))
+    assert (linha["ts"], linha["inicio"], linha["projeto"], linha["id"]) == (9.0, 1.0, "contabil", "s1")
+
+
 def test_subagente_sem_sessao_nao_cria_arquivo(tmp_path):
     assert hook.processar(evento("PostToolUse", agent_id="x"), tmp_path, 1.0) is None
     assert hook.processar(evento("PreCompact"), tmp_path, 1.0) is None

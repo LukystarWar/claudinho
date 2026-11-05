@@ -1,7 +1,8 @@
 """Qual cena o mascote mostra agora. Puro (sem Qt): tudo vem do Contexto, então dá para testar.
 
-Prioridade: interação com o mouse > andar > atenção > pronto > extras (vassoura, oi) > trabalhando
-(ferramenta, clones, malabares ou o ciclo digitar/monitor/pensar) > ocioso (gestos e cochilo).
+Prioridade: interação com o mouse > andar > atenção > reação (teste, commit, push, erro) > pronto >
+extras (vassoura, oi, bom dia, pausa) > trabalhando (malabares, clones, ferramenta, plano ou o ciclo
+digitar/monitor/pensar) > ocioso (gestos, clima e cochilo).
 """
 
 import random
@@ -13,15 +14,24 @@ CENA_DA_FERRAMENTA_POR = 8     # segundos que a cena da ferramenta fica depois d
 SUBAGENTE_RECENTE = 20
 VARRER_POR = 15
 OI_POR = 4
+VOLTOU_POR = 5                 # bom dia: espreguiça e acena
+PAUSA_POR = 12                 # sugestão de pausa: alonga e bebe água
+REACAO_POR = 5                 # teste, commit, push, erro
+GESTO_A_CADA, GESTO_POR = 9, 3   # a cada 9 s, às vezes um gesto de 3 s
+GESTO_LONGO = {"detetive": 7, "guarda_chuva": 6, "leque": 6}   # os que precisam de mais tempo
 DURACAO_INTERACAO = {"soltou": 0.6, "cutucou": 0.8, "danca": 3.0}
 
 FERRAMENTAS = {
     "Bash": "terminal", "PowerShell": "terminal",
-    "Read": "lupa", "Grep": "lupa", "Glob": "lupa",
+    "Read": "detetive", "Grep": "detetive", "Glob": "detetive",
     "Edit": "lapis", "Write": "lapis", "NotebookEdit": "lapis",
     "WebSearch": "globo", "WebFetch": "globo",
     "Agent": "clones", "Task": "clones",
+    "EnterPlanMode": "planejando", "ExitPlanMode": "planejando",
+    "TodoWrite": "checklist", "TaskCreate": "checklist", "TaskUpdate": "checklist",
 }
+CENA_DA_REACAO = {"teste_ok": "comemorando", "teste_falhou": "triste", "commit": "carimbo",
+                  "push": "foguete", "erro": "dodoi"}
 
 
 @dataclass
@@ -38,10 +48,22 @@ class Contexto:
     compactando_ts: float = 0.0
     oi_ts: float = 0.0
     hora: int = 12
-    mes: int = 6
-    interacao: str = ""              # carinho, arrastando, soltou, cutucou, danca
+    mes: int = 3
+    dia: int = 15
+    dia_semana: int = 2              # 0 = segunda ... 4 = sexta
+    interacao: str = ""              # carinho, arrastando, voando, soltou, cutucou, danca
     interacao_desde: float = 0.0
     andando: bool = False
+    reacao: str = ""                 # da sessão mais recente (ver CENA_DA_REACAO)
+    reacao_ts: float = 0.0
+    modo: str = ""                   # permission_mode da sessão mais recente
+    tarefas: tuple = ()              # (feitas, total) do TodoWrite
+    voltou_ts: float = 0.0           # voltou depois de 30 min longe
+    pausa_ts: float = 0.0            # 50 min de uso contínuo
+    clima: str = ""                  # chuva, calor ou ""
+    aniversario: bool = False
+    nao_perturbe: bool = False
+    olhar_mouse: tuple | None = None  # direção do cursor quando está perto
     recursos: dict = field(default_factory=dict)
 
     def ligado(self, chave):
@@ -57,12 +79,18 @@ def cena_da_ferramenta(nome):
     return FERRAMENTAS.get(nome)
 
 
+def recente(ts, t, por):
+    return ts and 0 <= t - ts < por
+
+
 def cena(ctx):
     t = ctx.t
     if ctx.ligado("interacao") and ctx.interacao:
         dt = t - ctx.interacao_desde
         if ctx.interacao == "arrastando":
             return "arrastado"
+        if ctx.interacao == "voando":
+            return "voando"
         if ctx.interacao == "carinho":
             return "carinho"
         if dt < DURACAO_INTERACAO.get(ctx.interacao, 0):
@@ -74,49 +102,80 @@ def cena(ctx):
     if ctx.estado == "atencao":
         ciclo = dt % 6.4
         return "pulando" if ciclo < 2.4 else "relogio" if ciclo < 5.4 else "desconjuntar"
+    if ctx.ligado("reacoes") and ctx.reacao in CENA_DA_REACAO and recente(ctx.reacao_ts, t, REACAO_POR):
+        return CENA_DA_REACAO[ctx.reacao]
     if ctx.estado == "pronto":
         return "acenando"
     if ctx.ligado("extras"):
-        if ctx.compactando_ts and t - ctx.compactando_ts < VARRER_POR:
+        if recente(ctx.compactando_ts, t, VARRER_POR):
             return "varrendo"
-        if ctx.oi_ts and t - ctx.oi_ts < OI_POR:
+        if recente(ctx.oi_ts, t, OI_POR):
             return "acenando"
+    if ctx.ligado("ambiente") and recente(ctx.voltou_ts, t, VOLTOU_POR):
+        return "espreguicar" if t - ctx.voltou_ts < 2.2 else "acenando"
+    if ctx.ligado("produtividade") and recente(ctx.pausa_ts, t, PAUSA_POR):
+        return "espreguicar" if (t - ctx.pausa_ts) % 6 < 2.5 else "agua"
 
     if ctx.estado == "trabalhando":
         if ctx.ligado("extras") and ctx.n_trabalhando >= 3 and (t // 8) % 2 == 0:
             return "malabarismo"
         if ctx.ligado("ferramentas"):
-            if ctx.subagente_ts and t - ctx.subagente_ts < SUBAGENTE_RECENTE:
+            if recente(ctx.subagente_ts, t, SUBAGENTE_RECENTE):
                 return "clones"
             propria = cena_da_ferramenta(ctx.ferramenta)
             if propria and t - ctx.ferramenta_ts < CENA_DA_FERRAMENTA_POR:
                 return propria
+            if ctx.modo == "plan":
+                return "planejando" if dt % 15 < 9 else "pensando"
         ciclo = dt % 15
         return "digitando" if ciclo < 6 else "monitor" if ciclo < 12 else "pensando"
 
     dormir = DORMIR_DEPOIS_NOITE if ctx.ligado("ambiente") and ctx.noite() else DORMIR_DEPOIS
     if dt > dormir:
         return "dormindo"
-    if t % 9 < 3:                                # a cada 9 s, às vezes um gesto de 3 s
-        gestos = ["olhar", "relogio", "respirando"]
-        if ctx.ligado("ambiente"):
-            gestos += ["espreguicar", "bocejar"]
-            if 6 <= ctx.hora < 10:
-                gestos += ["cafe", "cafe"]
-        return random.Random(int(t // 9)).choice(gestos)
+    gesto = random.Random(int(t // GESTO_A_CADA)).choice(gestos(ctx))
+    if t % GESTO_A_CADA < GESTO_LONGO.get(gesto, GESTO_POR):
+        return gesto
     return "respirando"
 
 
+def gestos(ctx):
+    """Gestos ociosos que podem ser sorteados agora."""
+    lista = ["olhar", "relogio", "respirando"]
+    if ctx.ligado("ambiente"):
+        lista += ["espreguicar", "bocejar"]
+        if 6 <= ctx.hora < 10:
+            lista += ["cafe", "cafe"]
+    if ctx.ligado("extras"):
+        lista += ["detetive"]                    # bisbilhota a tela de quem usa
+    if ctx.ligado("clima") and ctx.clima == "chuva":
+        lista += ["guarda_chuva", "guarda_chuva"]
+    elif ctx.ligado("clima") and ctx.clima == "calor":
+        lista += ["leque", "leque"]
+    return lista
+
+
 def enfeites(ctx, nome):
-    """Detalhes por cima da cena: suor, olheiras, chapéu."""
+    """Detalhes por cima da cena: suor, olheiras, chapéu, óculos escuros e fones."""
     trabalhando = ctx.estado == "trabalhando" and ctx.ligado("extras")
+    datas = ctx.ligado("datas")
     chapeu = None
-    if ctx.ligado("extras") and ctx.mes == 12:
+    if nome == "detetive":
+        chapeu = "cacador"
+    elif nome == "guarda_chuva":
+        chapeu = None                            # o guarda-chuva já cobre a cabeça
+    elif datas and ctx.aniversario:
+        chapeu = "festa"
+    elif ctx.ligado("extras") and ctx.mes == 12:
         chapeu = "gorro"
+    elif datas and ctx.mes == 6:
+        chapeu = "palha"                         # festa junina
     elif ctx.ligado("ambiente") and ctx.noite():
         chapeu = "touca"
     return {
-        "suor": trabalhando and ctx.duracao > 600 and nome not in ("monitor", "terminal"),
+        "suor": (trabalhando and ctx.duracao > 600 and nome not in ("monitor", "terminal")) or nome == "leque",
         "olheiras": trabalhando and ctx.duracao > 1800,
         "chapeu": chapeu,
+        "oculos": datas and ctx.dia_semana == 4 and 14 <= ctx.hora < 22 and nome not in ("dormindo", "detetive"),
+        "fones": ctx.nao_perturbe,
     }

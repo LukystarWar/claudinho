@@ -11,6 +11,7 @@ script qualquer ──> falar.py ───────────────�
                         │
                         ├─ sessoes.py   lê arquivos, título, frases, Telegram agrupado   (puro)
                         ├─ cenas.py     Contexto -> nome da cena + enfeites              (puro)
+                        ├─ rotina.py    pausa, bom dia, arremesso, clima, datas, olhar  (puro)
                         ├─ desenho.py   pose -> pixels (corpo, rosto, acessórios)
                         ├─ efeitos.py   confete e fogos
                         └─ avisos.py    som, VS Code, Telegram, ociosidade, tela cheia, registro
@@ -24,7 +25,7 @@ aberto, e o app pode ser fechado, reaberto ou trocado sem mexer nos hooks.
 | Camada | Arquivos | Regra |
 |---|---|---|
 | Produtores | `hook.py`, `falar.py` | só biblioteca padrão; nada importado do projeto (com `-I` a pasta do script sai do `sys.path`); sempre `exit 0` no hook |
-| Lógica pura | `sessoes.py`, `cenas.py` | sem Qt, sem relógio implícito (o `agora` entra como argumento); é onde ficam os testes |
+| Lógica pura | `sessoes.py`, `cenas.py`, `rotina.py` | sem Qt, sem relógio implícito (o `agora` entra como argumento); é onde ficam os testes |
 | Desenho | `desenho.py`, `efeitos.py` | só pintam; não guardam estado; tudo depende do instante `t` |
 | Integração | `avisos.py` | tudo que fala com o Windows (ctypes, winreg, winsound, subprocess) |
 | App | `app.py` | janela, mouse, timers, menu; junta as outras camadas |
@@ -43,9 +44,25 @@ aberto, e o app pode ser fechado, reaberto ou trocado sem mexer nos hooks.
   "transcript": "C:\\Users\\...\\<id>.jsonl",  // herdado; o app lê o título dele
   "resumo": "Pronto! Fiz o relatório.",       // só depois do Stop, 200 caracteres
   "subagente_ts": 0,              // último evento vindo de um subagente
-  "compactando_ts": 0             // PreCompact; zera no SessionStart source=compact
+  "compactando_ts": 0,            // PreCompact; zera no SessionStart source=compact
+  "reacao": "teste_ok",           // hook.reacao: teste_ok, teste_falhou, commit, push, erro (herdado)
+  "reacao_ts": 1793761927.0,      // quando a reação aconteceu (o app mostra por 5 s)
+  "modo": "plan",                 // permission_mode do último evento (herdado)
+  "detalhe": "git push origin main",  // só no PermissionRequest: comando, arquivo ou URL pedido
+  "tarefas": [2, 5]               // feitas/total do último TodoWrite (herdado)
 }
 ```
+
+## Histórico (`historico.jsonl`)
+
+O hook acrescenta uma linha a cada `Stop`: `{"ts", "id", "projeto", "cwd", "inicio", "transcript"}`.
+Alimenta o placar do dia e o menu Últimas tarefas. O app guarda só as 1000 mais recentes ao abrir.
+
+## Medidor de contexto
+
+O app lê os últimos 512 KB do transcript a cada 20 s por sessão e soma `input_tokens`,
+`cache_read_input_tokens` e `cache_creation_input_tokens` da última resposta do assistente. O transcript
+não diz o tamanho da janela: `contexto_limite` no config manda; 0 chuta 1 milhão (200 mil para Haiku).
 
 O app ainda deriva `parado` (trabalhando sem evento há 30 min) e descarta sessões sem evento há 6 h.
 A chave de um alerta é `(id, ts)`: um evento novo da mesma sessão volta a avisar.
@@ -62,7 +79,11 @@ O app apaga o recado ao expirar, ao ser clicado ou em "Dispensar avisos". Arquiv
 
 - `atualizar()` (vigia + 1 s): relê sessões e recados, toca som para alerta novo, dispara confete,
   "oi", humor geral, Telegram agrupado e tela cheia.
-- `tick()` (80 ms): expira interações, liga o carinho, anima o espiar e o andar, repinta.
+- `tick()` (80 ms): expira interações, liga o carinho, olhar seguindo o mouse, espiar e andar, repinta.
+- `_rotina()` (dentro do `atualizar`): pausa e bom dia (`rotina.Uso` sobre o tempo sem teclado e mouse),
+  placar no `fim_expediente`, aniversário, fim do não perturbe. Clima: thread a cada 30 min.
+- Arremesso: `timer_voo` (16 ms) só roda enquanto voa (`rotina.passo_voo`).
+- Atalho global: `RegisterHotKey` na janela; o `WM_HOTKEY` chega no `nativeEvent`.
 - `paintEvent`: monta o `Contexto`, pinta mini claudinhos, mascote, efeitos e balões, e guarda as
   áreas clicáveis (`self.baloes`, `self.minis`).
 - Ao abrir, alertas que já estavam na pasta contam como vistos (não toca nada de ontem).
@@ -101,3 +122,5 @@ de graça) e `ctx.ligado("chave")` onde a cena é escolhida.
 | Claude entra em subpasta com `cd` | `cwd` é herdado do primeiro evento da sessão |
 | Qt offscreen não carrega fontes | `previa.py` roda com a plataforma normal do Windows |
 | Gestos ociosos são sorteados por janela de 9 s | `previa.gesto()` procura a janela que sorteia a cena |
+| Teste com `\| tail` sai com 0 mesmo falhando | `hook.reacao` olha a saída ("1 failed") antes do código de saída |
+| Comando que falha não chega no `PostToolUse` | evento `PostToolUseFailure` (campos `error`, `is_interrupt`); interrupção pelo usuário não conta como erro |

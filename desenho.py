@@ -27,6 +27,17 @@ VERDE = QColor("#7FD18B")
 AMARELO = QColor("#E8B86D")
 MARROM = QColor("#8B5A2B")
 VERMELHO = QColor("#C9372C")
+TWEED = QColor("#A9875A")
+TWEED_ESCURO = QColor("#6E5536")
+MADEIRA = QColor("#5A3A1E")
+VIDRO = QColor(200, 228, 250, 150)
+TEXTO_NA_LUPA = QColor("#4A5A6E")
+LATAO = QColor("#D4A84B")
+BEGE = QColor("#F0D2A0")
+PALHA = QColor("#E9C46A")
+PALHA_ESCURA = QColor("#C9A04A")
+AGUA = QColor(111, 168, 220, 200)
+CHUVA = QColor(140, 190, 235, 220)
 CORES_CODIGO = (VERDE, AMARELO, AZUL, BRANCO)
 
 COLUNAS, LINHAS = 14, 9
@@ -39,6 +50,8 @@ BRACOS = {
     "esq_relogio": ((1, 3), (0, 2)),             # o pulso sobe até a altura dos olhos
     "dir_baixo": ((12, 3), (13, 3)),
     "dir_cima": ((12, 2), (13, 1)),              # tchauzinho
+    "dir_cachimbo": ((12, 5), (13, 5)),          # segura o fornilho do cachimbo por baixo
+    "esq_nenhum": (),                            # o braço é pintado junto com a lupa
 }
 LINHAS_DE_CODIGO = (5, 3, 6, 2, 4, 6, 3, 5, 1, 4)
 
@@ -50,7 +63,8 @@ def quadro(ctx):
     pose = {"cena": nome, "t": t, "dy": 0.0, "olhos": "fechado" if ctx.piscando else "aberto",
             "olhar": (0, 0), "braco_esq": "esq_baixo", "braco_dir": "dir_baixo", "enfeite": None,
             "pe_batendo": False, "pernas": "normal", "rosto": "normal", "props": [], "glitch": None,
-            "achatado": False, "inclinar": 0, "boca": False, **cenas.enfeites(ctx, nome)}
+            "achatado": False, "inclinar": 0, "boca": False, "lupa": None, "tarefas": ctx.tarefas,
+            "desde_cena": ctx.reacao_ts, **cenas.enfeites(ctx, nome)}
     alterna = lambda freq: int(t * freq) % 2 == 0
     pulo = lambda dt, altura: -abs(math.sin(dt * math.pi * 2.5)) * altura
 
@@ -75,9 +89,13 @@ def quadro(ctx):
         pose["rosto"] = nome
     elif nome == "pensando":
         pose.update(olhar=(1, -1), enfeite="?")
-    elif nome == "lupa":
-        posicao = int(t * 2) % 6
-        pose.update(props=["lupa"], olhar=(-1 if posicao < 2 else 1 if posicao > 3 else 0, 0))
+    elif nome == "detetive":
+        linha, passo = leitura(t)
+        pausa = linha is None
+        mao = (-1.0, 3.5) if pausa else (-1.5 + 0.75 * passo, 1 + linha)
+        pose.update(props=["cachimbo"], braco_esq="esq_nenhum", braco_dir="dir_cachimbo",
+                    lupa=(mao, int(t / PASSO_LEITURA)),
+                    olhar=(1, -1) if pausa else (-1, -1 if linha == 0 else 0))
     elif nome == "lapis":
         pose.update(props=["lapis"], olhar=(0, 1))
     elif nome == "globo":
@@ -118,7 +136,51 @@ def quadro(ctx):
                     braco_dir="dir_baixo" if lado else "dir_cima")
     elif nome == "andando":
         pose.update(pernas="anda", dy=-1 if alterna(4) else 0)
+    elif nome == "voando":
+        pose.update(olhos="arregalado", pernas="balanca", braco_esq="esq_cima", braco_dir="dir_cima")
+    # reações ao resultado de uma ferramenta
+    elif nome == "comemorando":
+        pose.update(olhos="feliz", enfeite="✓", dy=pulo(t - ctx.reacao_ts, 3),
+                    braco_esq="esq_cima" if alterna(5) else "esq_baixo",
+                    braco_dir="dir_cima" if alterna(5) else "dir_baixo")
+    elif nome == "triste":
+        pose.update(olhos="x", props=["nuvem"])
+    elif nome == "dodoi":
+        tremendo = t - ctx.reacao_ts < 0.8
+        pose.update(olhos="dor", props=["curativo"], inclinar=(0.25 if alterna(12) else -0.25) if tremendo else 0)
+    elif nome == "carimbo":
+        pose.update(props=["carimbo"], braco_esq="esq_nenhum", olhar=(-1, 1))
+    elif nome == "foguete":
+        pose.update(props=["foguete"], olhar=(-1, -1), olhos="arregalado" if t - ctx.reacao_ts < 0.6 else "aberto")
+    elif nome == "planejando":
+        pose.update(props=["prancheta", "mapa"], olhar=(0, 1))
+    elif nome == "checklist":
+        pose.update(props=["prancheta", "lista"], olhar=(0, 1))
+    # rotina, clima
+    elif nome == "agua":
+        pose.update(props=["copo"], olhar=(-1, 0) if t % 3 < 1.5 else (0, 0))
+    elif nome == "guarda_chuva":
+        pose.update(props=["guarda_chuva"], olhar=(1, -1) if t % 4 < 2 else (-1, -1))
+    elif nome == "leque":
+        pose.update(props=["leque"], braco_esq="esq_cima" if alterna(5) else "esq_relogio",
+                    olhos="fechado" if t % 3 < 1.8 else "aberto")
+    if ctx.olhar_mouse and nome in ("respirando", "olhar", "acenando", "carinho") and pose["olhos"] == "aberto":
+        pose["olhar"] = ctx.olhar_mouse
     return pose
+
+
+PASSO_LEITURA = 0.35                             # segundos por palavra
+PASSOS_POR_LINHA, LINHAS_POR_PAGINA, PAUSA_NA_PAGINA = 4, 3, 1.4
+
+
+def leitura(t):
+    """Onde o detetive está lendo: (linha, passo) ou (None, None) na pausa de fim de página."""
+    linha_dura = PASSOS_POR_LINHA * PASSO_LEITURA
+    pagina = linha_dura * LINHAS_POR_PAGINA
+    fase = t % (pagina + PAUSA_NA_PAGINA)
+    if fase >= pagina:
+        return None, None
+    return int(fase // linha_dura), int((fase % linha_dura) // PASSO_LEITURA)
 
 
 def tamanho(px):
@@ -163,6 +225,8 @@ def desenhar(p, x0, y0, px, pose):
         _rosto(corpo, pose)
     if pose["chapeu"]:
         _chapeu(corpo, pose["chapeu"])
+    if pose["fones"]:
+        _fones(corpo, bool(pose["chapeu"]))
     _props_frente(p, pixel, corpo, pose, t, x0, topo, px)
     if pose["suor"]:
         queda = (t % 1.5) / 1.5
@@ -199,6 +263,13 @@ def _rosto(corpo, pose):
             for c, l in ((col, 2), (col + 1, 2), (col, 3), (col + 1, 3)):
                 corpo(c - (1 if col == OLHOS[0] else 0), l, ESCURO)
             corpo(col - (1 if col == OLHOS[0] else 0), 2, BRANCO)
+        elif pose["olhos"] == "x":               # x_x
+            for c, l in ((col - 1, 1.5), (col + 1, 1.5), (col, 2.5), (col - 1, 3.5), (col + 1, 3.5)):
+                corpo(c, l, ESCURO)
+        elif pose["olhos"] == "dor":             # > <
+            ponta = 1 if col == OLHOS[0] else -1
+            for c, l in ((col - ponta, 2), (col, 2.5), (col - ponta, 3)):
+                corpo(c, l, ESCURO)
         else:                                    # fechados: um tracinho
             corpo(col - 1, 3, ESCURO)
             corpo(col, 3, ESCURO)
@@ -207,6 +278,27 @@ def _rosto(corpo, pose):
     if pose["boca"]:
         for c, l in ((6, 4), (7, 4), (6, 5), (7, 5)):
             corpo(c, l, ESCURO)
+    if pose["oculos"] and pose["olhos"] in ("aberto", "fechado"):
+        for col in OLHOS:                        # óculos escuros de sexta à tarde
+            for c in (col - 1, col, col + 1):
+                corpo(c, 2, ESCURO)
+                corpo(c, 3, ESCURO)
+            corpo(col - 1, 2, CINZA)             # reflexo
+        corpo(6, 2, ESCURO)
+        corpo(7, 2, ESCURO)
+
+
+def _fones(corpo, com_chapeu):
+    """Não perturbe: fones de ouvido (só as conchas quando há chapéu)."""
+    if not com_chapeu:
+        for col in range(3, 11):
+            corpo(col, -1, CINZA)
+        corpo(2, 0, CINZA)
+        corpo(11, 0, CINZA)
+    for col in (1, 12):
+        corpo(col, 1, ESCURO)
+        corpo(col, 2, VERMELHO)
+        corpo(col, 3, ESCURO)
 
 
 def _tela(corpo):
@@ -241,6 +333,23 @@ def _terminal(corpo, t):
 
 
 def _chapeu(corpo, tipo):
+    if tipo == "cacador":
+        _chapeu_cacador(corpo)
+        return
+    if tipo == "festa":                          # aniversário: cone listrado com pompom
+        for lin, cols in ((-1, range(5, 9)), (-2, (5.5, 6.5, 7.5)), (-3, (6, 7)), (-4, (6.5,))):
+            for col in cols:
+                corpo(col, lin, ROSA if lin % 2 else AZUL)
+        corpo(6.5, -5, AMARELO)
+        return
+    if tipo == "palha":                          # festa junina
+        for col in range(0, 14):
+            corpo(col, -1, PALHA if col % 2 else PALHA_ESCURA)
+        for col in range(3, 11):
+            corpo(col, -2, VERMELHO)
+            corpo(col, -3, PALHA if col % 2 == 0 else PALHA_ESCURA)
+        corpo(9, -3, MARROM)                     # remendo
+        return
     cor, faixa = (VERMELHO, BRANCO) if tipo == "gorro" else (AZUL, AZUL)
     for col in range(2, 12):
         corpo(col, -1, faixa)
@@ -250,6 +359,161 @@ def _chapeu(corpo, tipo):
         corpo(col, -3, cor)
     corpo(11, -3, cor)
     corpo(12, -2, BRANCO)                        # pompom caído para o lado
+
+
+def _chapeu_cacador(corpo):
+    """Chapéu de caçador xadrez (aba na frente e atrás, orelheiras amarradas no topo)."""
+    xadrez = lambda col, lin: TWEED if (int(col) + int(lin)) % 2 == 0 else TWEED_ESCURO
+    for lin, cols in ((-1, range(2, 12)), (-2, range(3, 11)), (-3, range(4, 10))):
+        for col in cols:
+            corpo(col, lin, xadrez(col, lin))
+    for col, lin in ((1, -1), (0, -0.5), (12, -1), (13, -0.5)):   # as duas abas, caídas nas pontas
+        corpo(col, lin, TWEED_ESCURO)
+    for col in (2, 11):                                            # orelheiras coladas nas laterais
+        corpo(col, 0, TWEED_ESCURO)
+    corpo(6, -4, MADEIRA)                                          # laço das orelheiras
+    corpo(7, -4, MADEIRA)
+
+
+def _lupa_leitura(pixel, corpo, pose, t):
+    """Braço esquerdo erguido segurando a lupa, que varre a tela em linhas, como quem lê."""
+    (hx, hy), palavra = pose["lupa"]
+    passos = max(2, math.ceil(math.hypot(hx - 1, hy - 3) / 0.5))   # braço contínuo do ombro à mão
+    for k in range(passos + 1):
+        corpo(1 + k / passos * (hx - 1), 3 + k / passos * (hy - 3), LARANJA)
+    pixel(hx - 0.75, hy - 0.75, MADEIRA)                           # cabo
+    pixel(hx - 1.5, hy - 1.5, MADEIRA)
+    cx, cy = hx - 3.5, hy - 3.5                                    # centro da lente
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            borda = max(abs(dx), abs(dy)) == 2
+            if borda and abs(dx) == abs(dy):
+                continue                                           # cantos cortados: fica redonda
+            if borda:
+                pixel(cx + dx, cy + dy, LATAO)
+                continue
+            pixel(cx + dx, cy + dy, VIDRO)
+    for i, dy in enumerate((-1, 1)):                               # texto ampliado passando pela lente
+        for dx in (-1, 0, 1):
+            if (palavra * 3 + dx + i * 2) % 4 == 0:
+                pixel(cx + dx, cy + dy, TEXTO_NA_LUPA)
+    pixel(cx - 1, cy - 1, BRANCO)                                  # brilho do vidro
+
+
+def _nuvem(pixel, pose, t):
+    """Teste falhou: nuvenzinha cinza chovendo em cima da cabeça."""
+    base = -4 if pose["chapeu"] else -2
+    for col in range(4, 10):
+        pixel(col, base - 1, CINZA_CLARO)
+    for col in range(5, 9):
+        pixel(col, base - 2, CINZA_CLARO)
+    pixel(6, base - 2.5, CINZA_CLARO)
+    for i, col in enumerate((4.5, 6.5, 8.5)):
+        queda = ((t * 1.6 + i * 0.37) % 1.0)
+        pixel(col, base + queda * 1.6, CHUVA)
+
+
+def _carimbo(pixel, corpo, t):
+    """Commit: o braço esquerdo bate o carimbo num papel no chão."""
+    fase = (t % 0.9) / 0.9
+    altura = 0 if fase < 0.25 else 2 * min(1.0, (fase - 0.25) / 0.3)
+    for col in range(-8, -1):
+        pixel(col, 8, BRANCO)
+    if t % 0.9 >= 0.22 or int(t / 0.9) > 0:      # depois da primeira batida fica a marca
+        for col in (-6, -5, -4):
+            pixel(col, 8, VERMELHO)
+    topo = 4 - altura
+    for col in (-6, -5, -4):
+        pixel(col, topo + 3, VERMELHO)           # borracha
+        pixel(col, topo + 2, MARROM)
+    pixel(-5, topo + 1, MADEIRA)                 # cabo
+    pixel(-5, topo, MADEIRA)
+    pixel(-5.5, topo - 0.5, MADEIRA)
+    pixel(-4.5, topo - 0.5, MADEIRA)
+    passos = 10                                  # braço do ombro até o cabo, sem buracos
+    for k in range(passos + 1):
+        corpo(1 + k / passos * (-5.5), 3 + k / passos * (topo - 3), LARANJA)
+
+
+def _foguete(pixel, dt):
+    """Push: foguetinho sobe da esquerda, com fogo e rastro de fumaça."""
+    if dt < 0:
+        return
+    tremor = 0.25 if dt < 0.6 and int(dt * 20) % 2 else 0
+    y = 3 - max(0.0, dt - 0.6) ** 1.6 * 9
+    x = -4 + tremor
+    pixel(x + 0.5, y - 1, VERMELHO)              # bico
+    for lin in (0, 1, 2):
+        pixel(x, y + lin, BRANCO)
+        pixel(x + 1, y + lin, BRANCO)
+    pixel(x + 0.5, y + 0.5, AZUL)                # janelinha
+    pixel(x - 1, y + 2, VERMELHO)                # aletas
+    pixel(x + 2, y + 2, VERMELHO)
+    pixel(x + 0.5, y + 3, AMARELO if int(dt * 10) % 2 else ALERTA)
+    for k in range(1, 4):                        # fumaça
+        cinza = QColor(200, 200, 200, max(0, 180 - k * 50))
+        pixel(x + 0.5 + (k % 2) * 0.5 - 0.25, y + 3 + k, cinza)
+
+
+def _prancheta(pixel, pose, t):
+    """Prancheta na frente da barriga: mapa (modo plano) ou lista de tarefas sendo riscada."""
+    for lin in range(4, 9):
+        for col in range(3, 11):
+            pixel(col, lin, MARROM)
+    for lin in range(5, 9):
+        for col in range(4, 10):
+            pixel(col, lin, BRANCO)
+    pixel(6, 4, CINZA_CLARO)                     # prendedor
+    pixel(7, 4, CINZA_CLARO)
+    if "mapa" in pose["props"]:
+        rota = ((4, 8), (5, 7), (6, 7), (7, 6), (8, 6), (9, 5))
+        feito = int(t * 3) % (len(rota) + 4)
+        for col, lin in rota[:feito]:
+            pixel(col, lin, AZUL)
+        if feito >= len(rota):
+            pixel(9, 5, ALERTA)                  # o X do destino
+        else:
+            pixel(rota[feito][0], rota[feito][1] - 0.5, AMARELO)   # ponta do lápis
+        return
+    feitas, total = pose["tarefas"] if pose["tarefas"] else (0, 0)
+    itens = 4
+    marcados = round(feitas / total * itens) if total else int(t * 1.2) % (itens + 1)
+    for i, comprimento in enumerate((4, 3, 5, 2)[:itens]):
+        lin = 5 + i
+        pixel(4, lin, VERDE if i < marcados else CINZA_CLARO)
+        for col in range(6, 6 + comprimento - 1):
+            pixel(col, lin, QColor(150, 147, 140, 70 if i < marcados else 230))
+    if marcados < itens and int(t * 3) % 2:
+        pixel(4, 5 + marcados, AMARELO)          # o próximo da lista piscando
+
+
+def _guarda_chuva(pixel, t):
+    """Chuva em Rio Branco: guarda-chuva listrado em cima da cabeça e pingos em volta."""
+    for col in range(0, 14):
+        pixel(col, -3, VERMELHO if (col // 2) % 2 else BRANCO)
+    for col in range(1, 13):
+        pixel(col, -4, VERMELHO if (col // 2) % 2 else BRANCO)
+    for col in range(3, 11):
+        pixel(col, -5, VERMELHO if (col // 2) % 2 else BRANCO)
+    pixel(6.5, -6, CINZA)
+    pixel(6.5, -2, MADEIRA)
+    pixel(6.5, -1, MADEIRA)
+    for i, col in enumerate((-3, -1.5, -5, -6.5)):
+        queda = (t * 1.3 + i * 0.29) % 1.0
+        pixel(col, -6 + queda * 14, CHUVA)
+
+
+def _cachimbo(pixel, corpo, t):
+    for col in (9, 10, 11):                                        # piteira saindo da boca
+        corpo(col, 4, MADEIRA)
+    for col, lin in ((12, 3), (13, 3), (12, 4), (13, 4)):          # fornilho, apoiado na mão
+        pixel(col, lin, MARROM)
+    brasa = ALERTA if int(t * 2) % 2 == 0 else AMARELO
+    pixel(12.5, 2.6, brasa)
+    for i in range(3):                                             # fumaça subindo e sumindo
+        sobe = ((t + i * 0.8) % 2.4) / 2.4
+        pixel(12.5 + 0.6 * math.sin(sobe * 6 + i), 2 - sobe * 4,
+              QColor(220, 220, 220, int(190 * (1 - sobe))))
 
 
 # ---------------- acessórios ----------------
@@ -313,14 +577,39 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
         pixel(ponta, 5, ESCURO)
         pixel(ponta + 1, 4, AMARELO)
         pixel(ponta + 2, 3, AMARELO)
-    if "lupa" in props:
-        x = 1 + int(t * 2) % 6
-        aro = ((x, 1), (x + 1, 1), (x + 2, 1), (x, 2), (x + 2, 2), (x, 3), (x + 1, 3), (x + 2, 3))
-        for col, lin in aro:
-            pixel(col, lin, CINZA_CLARO)
-        pixel(x + 1, 2, QColor(160, 200, 240, 150))
-        pixel(x + 3, 4, MARROM)
-        pixel(x + 4, 5, MARROM)
+    if pose["lupa"]:
+        _lupa_leitura(pixel, corpo, pose, t)
+    if "cachimbo" in props:
+        _cachimbo(pixel, corpo, t)
+    if "nuvem" in props:
+        _nuvem(pixel, pose, t)
+    if "curativo" in props:
+        for col in (7, 8, 9, 10):
+            corpo(col, 0, BEGE)
+        corpo(8, 0, BRANCO)
+        corpo(9, 0, BRANCO)
+    if "carimbo" in props:
+        _carimbo(pixel, corpo, t)
+    if "foguete" in props:
+        _foguete(pixel, t - pose["desde_cena"])
+    if "prancheta" in props:
+        _prancheta(pixel, pose, t)
+    if "copo" in props:
+        for col, lin in ((-3, 3), (-2, 3)):
+            pixel(col, lin, VIDRO)
+        for col, lin in ((-3, 4), (-2, 4), (-3, 5), (-2, 5)):
+            pixel(col, lin, AGUA)
+        pixel(-1, 4, LARANJA)                    # a mão segurando
+    if "guarda_chuva" in props:
+        _guarda_chuva(pixel, t)
+    if "leque" in props:                         # calor: abana com a mão esquerda
+        sobe = -1 if int(t * 5) % 2 == 0 else 0
+        hy = 1 if pose["braco_esq"] == "esq_cima" else 2
+        for k, col in enumerate((-4, -3, -2, -1)):
+            pixel(col, hy - 2 + sobe + (0.5 if col in (-4, -1) else 0), VERMELHO if k % 2 else AMARELO)
+        for k, col in enumerate((-3, -2)):
+            pixel(col, hy - 1 + sobe + 0.25, AMARELO if k % 2 else VERMELHO)
+        pixel(-1.5, hy - 0.5 + sobe * 0.5, MADEIRA)
     if "caneca" in props:
         for col, lin in ((-3, 3), (-2, 3), (-3, 4), (-2, 4)):
             pixel(col, lin, BRANCO)
@@ -358,6 +647,6 @@ def _enfeite(p, x0, topo, px, pose):
         p.drawText(QRectF(x0 + 9 * px, base - 4 * px - sobe, 6 * px, 4 * px), Qt.AlignLeft, "z")
         p.drawText(QRectF(x0 + 11 * px, base - 6 * px - sobe, 6 * px, 4 * px), Qt.AlignLeft, "Z")
     else:
-        p.setPen({"!": ALERTA, "♥": ROSA}.get(enfeite, LARANJA))
+        p.setPen({"!": ALERTA, "♥": ROSA, "✓": VERDE}.get(enfeite, LARANJA))
         p.drawText(QRectF(x0, base - 6 * px, COLUNAS * px, 5.5 * px), Qt.AlignCenter, enfeite)
     p.setPen(Qt.NoPen)

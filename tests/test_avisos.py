@@ -20,3 +20,11 @@ def test_sem_vscode_aberto():
 def test_lista_janelas_reais_sem_erro():
     for hwnd, titulo in avisos.janelas_vscode():
         assert hwnd and isinstance(titulo, str)
+
+
+def test_ler_atalho():
+    assert avisos.ler_atalho("ctrl+alt+c") == (0x0003, ord("C"))
+    assert avisos.ler_atalho("Ctrl + Shift + F9") == (0x0006, 0x78)
+    assert avisos.ler_atalho("win+1") == (0x0008, ord("1"))
+    for ruim in ("", "c", "ctrl+", "hiper+c", "ctrl+alt+enter", None):
+        assert avisos.ler_atalho(ruim) is None

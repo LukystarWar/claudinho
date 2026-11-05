@@ -9,8 +9,8 @@ Registrar mudanças no [CHANGELOG.md](CHANGELOG.md).
 
 - `hook.py` roda a cada ferramenta do Claude Code: **só biblioteca padrão**, nada de import pesado,
   nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~80 ms).
-- Lógica fica em módulos puros com teste: `sessoes.py` (estado, título, Telegram) e `cenas.py`
-  (qual cena). `desenho.py` só pinta a pose; cena nova = caso em `cenas.cena` + pose em
+- Lógica fica em módulos puros com teste: `sessoes.py` (estado, título, Telegram, contexto, histórico),
+  `cenas.py` (qual cena) e `rotina.py` (pausa, bom dia, arremesso, clima, datas). `desenho.py` só pinta a pose; cena nova = caso em `cenas.cena` + pose em
   `desenho.quadro` + linha no `previa.py` para conferir.
 - Todo pacote novo ganha uma chave em `app.RECURSOS` (liga e desliga pelo menu).
 - A janela nunca rouba o foco (`WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`).

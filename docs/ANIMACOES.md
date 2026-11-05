@@ -9,17 +9,25 @@ qualquer cena e confira antes de abrir o app.
 
 `cenas.cena(ctx)` testa nesta ordem e para na primeira que servir:
 
-1. **Interação** (chave `interacao`): arrastado, carinho, quicando, susto, dançando
+1. **Interação** (chave `interacao`): arrastado, voando (arremesso), carinho, quicando, susto, dançando
 2. **Andando** (chave `andar`)
 3. **Precisa de você:** pulando → relógio → desconjuntar (ciclo de 6,4 s)
-4. **Pronto:** acenando
-5. **Extras** (chave `extras`): vassoura (15 s depois do `/compact`), oi (4 s depois de abrir sessão)
-6. **Trabalhando:** malabares (3+ sessões, metade do tempo) → clones (subagente nos últimos 20 s) →
-   cena da ferramenta (8 s depois do evento) → ciclo digitando / monitor / pensando (15 s)
-7. **Ocioso:** cochilo (180 s, ou 60 s à noite) → a cada 9 s, às vezes um gesto de 3 s → respirando
+4. **Reação** (chave `reacoes`, 5 s depois do evento): comemorando, triste, dodói, carimbo, foguete
+5. **Pronto:** acenando
+6. **Extras** (chave `extras`): vassoura (15 s depois do `/compact`), oi (4 s depois de abrir sessão);
+   bom dia (chave `ambiente`, 5 s); pausa e água (chave `produtividade`, 12 s)
+7. **Trabalhando:** malabares (3+ sessões, metade do tempo) → clones (subagente nos últimos 20 s) →
+   cena da ferramenta (8 s depois do evento) → modo plano (prancheta e pensando) → ciclo digitando /
+   monitor / pensando (15 s)
+8. **Ocioso:** cochilo (180 s, ou 60 s à noite) → a cada 9 s, às vezes um gesto de 3 s (detetive fica 7 s;
+   guarda-chuva e leque, 6 s, só com chuva ou calor) → respirando
 
-Por cima de qualquer cena, `cenas.enfeites` acrescenta suor (trabalhando há mais de 10 min), olheiras
-(mais de 30 min) e chapéu (gorro em dezembro, touca das 22h às 5h).
+Fora da escolha de cena, os olhos seguem o mouse (a menos de 300 px) nas cenas paradas.
+
+Por cima de qualquer cena, `cenas.enfeites` acrescenta suor (trabalhando há mais de 10 min, ou no
+leque), olheiras (mais de 30 min), chapéu, óculos escuros (sexta das 14h às 22h, chave `datas`) e fones
+de ouvido (não perturbe). Chapéu, do mais forte ao mais fraco: caçador (detetive), festa (aniversário),
+gorro (dezembro), palha (junho), touca (22h às 5h).
 
 ## Cenas
 
@@ -36,7 +44,7 @@ Por cima de qualquer cena, `cenas.enfeites` acrescenta suor (trabalhando há mai
 | monitor | ciclo trabalhando | | `_monitor`: código rolando |
 | pensando | ciclo trabalhando | | olhar para cima + "?" |
 | terminal | Bash, PowerShell | `ferramentas` | `_terminal`: `>_` |
-| lupa | Read, Grep, Glob | `ferramentas` | `lupa` passando nos olhos |
+| detetive | Read, Grep, Glob; gesto ocioso de 7 s (bisbilhota a tela) | `ferramentas` / `extras` | chapéu `cacador`, `cachimbo` com fumaça, `lupa` lendo em linhas (`desenho.leitura`) |
 | lapis | Edit, Write, NotebookEdit | `ferramentas` | `lapis` rabiscando folha |
 | globo | WebSearch, WebFetch | `ferramentas` | `globo` girando à esquerda |
 | antena | qualquer `mcp__*` | `ferramentas` | `antena` com ondinhas |
@@ -52,6 +60,17 @@ Por cima de qualquer cena, `cenas.enfeites` acrescenta suor (trabalhando há mai
 | susto | clique sem aviso pendente | `interacao` | olhos arregalados + "!" |
 | dancando | duplo clique (3 s) | `interacao` | `inclinar` ±1, braços alternando |
 | andando | passeio pela barra | `andar` | pernas alternando |
+| voando | arremessado (soltou arrastando rápido) | `interacao` | olhos arregalados, braços para cima |
+| comemorando | teste passou (pytest, unittest, npm test...) | `reacoes` | pulinhos, olhos `^^`, "✓" |
+| triste | teste falhou | `reacoes` | olhos `x` + `nuvem` chovendo |
+| dodoi | ferramenta falhou (`PostToolUseFailure`) | `reacoes` | olhos `dor` (> <) + `curativo`, treme |
+| carimbo | `git commit` | `reacoes` | `carimbo` batendo no papel |
+| foguete | `git push` | `reacoes` | `foguete` subindo com fumaça |
+| planejando | modo plano; EnterPlanMode/ExitPlanMode | `ferramentas` | `prancheta` com `mapa` |
+| checklist | TodoWrite, TaskCreate, TaskUpdate | `ferramentas` | `prancheta` com `lista` (feitas/total) |
+| agua | lembrete de pausa | `produtividade` | `copo` d'água, alterna com espreguiçar |
+| guarda_chuva | gesto ocioso com chuva | `clima` | `guarda_chuva` + pingos |
+| leque | gesto ocioso com calor | `clima` | `leque` abanando + suor |
 
 Fora do mascote: confete e fogos em `efeitos.py` (chave `comemoracao`), mini claudinhos em
 `app._desenhar_minis` (chave `mini`), balões em `app._desenhar_baloes`.

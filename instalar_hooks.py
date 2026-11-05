@@ -15,6 +15,7 @@ PYTHON = Path(getattr(sys, "_base_executable", sys.executable))   # o do sistema
 EVENTOS = {                        # evento -> matcher (None = todos)
     "UserPromptSubmit": None,
     "PostToolUse": None,
+    "PostToolUseFailure": None,
     "PermissionRequest": None,
     "Notification": None,
     "PreToolUse": "AskUserQuestion",
