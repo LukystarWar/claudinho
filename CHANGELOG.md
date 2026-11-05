@@ -1,91 +1,120 @@
-# Histórico de versões
+# CHANGELOG
 
-## Não lançado
+Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versionamento: [SemVer](https://semver.org/lang/pt-BR/) (MAJOR.MINOR.PATCH).
 
-### Animações
-- Detetive: chapéu de caçador xadrez, cachimbo com fumaça e lupa de latão lendo a tela em linhas, da
-  esquerda para a direita, com pausa para pensar no fim da página. Substitui a lupa simples em
-  Read/Grep/Glob e entra como gesto ocioso de 7 s (chave `extras`).
+## [Não lançado]
 
-### Balões
-- Fundo inteiro na cor do estado, não só a borda: grafite com pontinhos andando (trabalhando), verde
-  com ✓ (pronto), vermelho com ! (precisa de você), azul (recado). Texto branco.
-- Mais compactos: largura máxima de 300 px, o título é cortado no fim e o status curto ("2 min",
-  "pronto · 24 s", "permissão: Bash") fica sempre inteiro, em negrito, à direita
-  (`sessoes.partes_balao`).
-- Barrinha de contexto na base do balão da sessão (verde, âmbar acima de 70%, vermelha acima de 85%),
-  lida do fim do transcript (chave `contexto`).
-- Mouse em cima do balão: o comando que a permissão quer rodar, o resumo da resposta, a última
+### Adicionado
+- **Projeto:** `GOVERNANCA.md` (Padrão CastroLabs v1.0), bloco de segredos no `.gitignore` e rodapé no
+  README. Ficha no Manual CastroLabs (`castrolabs-manual`).
+- **Animações:** detetive, com chapéu de caçador xadrez, cachimbo com fumaça e lupa de latão lendo a tela
+  em linhas, da esquerda para a direita, com pausa para pensar no fim da página. Substitui a lupa simples
+  em Read/Grep/Glob e entra como gesto ocioso de 7 s (chave `extras`).
+- **Balões:** barrinha de contexto na base do balão da sessão (verde, âmbar acima de 70%, vermelha acima
+  de 85%), lida do fim do transcript (chave `contexto`).
+- **Balões:** mouse em cima mostra o comando que a permissão quer rodar, o resumo da resposta, a última
   ferramenta, tarefas e contexto.
+- **Reações** (chave `reacoes`): teste que passou (pytest, unittest, npm test, vitest, jest, phpunit,
+  go/cargo test) comemora com ✓; teste que falhou deixa os olhos x_x com nuvenzinha chovendo; ferramenta
+  que falhou faz cara de dor com curativo.
+- **Reações:** `git commit` bate um carimbo no papel; `git push` solta um foguetinho.
+- **Reações:** modo plano mostra a prancheta com mapa; TodoWrite/TaskCreate/TaskUpdate, a prancheta
+  riscando a lista.
+- **Dia a dia:** placar do dia às 18h (`fim_expediente`) e no menu; menu **Últimas tarefas** com as 10
+  últimas.
+- **Dia a dia:** **Não perturbe** (30 min, 1 h, até desligar): só balão vermelho aparece e toca; ele põe
+  fones.
+- **Dia a dia:** atalho global **Ctrl+Alt+C** (`atalho`) vai para a sessão que precisa de você.
+- **Dia a dia:** pausa e água depois de 50 min de uso contínuo (`pausa_minutos`); bom dia, boa tarde ou
+  boa noite ao voltar depois de 30 min longe.
+- **Interação:** olhos seguem o mouse; arremessar (soltar arrastando rápido) faz ele voar, bater nas
+  bordas e quicar.
+- **Ambiente:** clima de Rio Branco pelo Open-Meteo (sem chave, só as coordenadas): guarda-chuva na
+  chuva, leque no calor (chave `clima`).
+- **Ambiente:** datas (chave `datas`): chapéu de festa no aniversário (`aniversario`, dd/mm), chapéu de
+  palha em junho, óculos escuros na sexta à tarde.
+- **Som:** sons próprios 8-bit em `assets/sons/` (`scripts/gerar_sons.py`); `som_*` vazio no config usa
+  esses.
 
-### Reações ao que o Claude faz (chave `reacoes`)
-- Teste que passou (pytest, unittest, npm test, vitest, jest, phpunit, go/cargo test): comemora com ✓.
-  Teste que falhou: olhos x_x e nuvenzinha chovendo. Ferramenta que falhou: cara de dor e curativo.
-- `git commit`: carimbo batendo no papel. `git push`: foguetinho subindo.
-- Modo plano: prancheta com mapa. TodoWrite/TaskCreate/TaskUpdate: prancheta riscando a lista.
-
-### Dia a dia
-- Placar do dia às 18h (`fim_expediente`) e no menu; menu **Últimas tarefas** com as 10 últimas.
-- **Não perturbe** (30 min, 1 h, até desligar): só balão vermelho aparece e toca; ele põe fones.
-- Atalho global **Ctrl+Alt+C** (`atalho`): vai para a sessão que precisa de você.
-- Pausa e água depois de 50 min de uso contínuo (`pausa_minutos`); bom dia, boa tarde ou boa noite
-  ao voltar depois de 30 min longe.
-- Olhos seguem o mouse; arremessar (soltar arrastando rápido) faz ele voar, bater nas bordas e quicar.
-- Clima de Rio Branco pelo Open-Meteo (sem chave, só as coordenadas): guarda-chuva na chuva, leque no
-  calor (chave `clima`).
-- Datas (chave `datas`): chapéu de festa no aniversário (`aniversario`, dd/mm), chapéu de palha em
-  junho, óculos escuros na sexta à tarde.
-- Sons próprios 8-bit em `sons/` (`tools/gerar_sons.py`); `som_*` vazio no config usa esses.
+### Alterado
+- **Projeto:** pastas reorganizadas no Padrão CastroLabs. Módulos em `src/`, utilitários em `scripts/`
+  (`instalar_hooks.py`, `previa.py`, `gerar_sons.py`, antes na raiz e em `tools/`), imagens e sons em
+  `assets/`, plano de publicação em `docs/PUBLICACAO.md` (era `TODO.md`). O `conftest.py` deu lugar ao
+  `pyproject.toml` (só configuração do pytest). `config.json` continua na raiz.
+- **Projeto:** changelog no formato Keep a Changelog, com datas DD/MM/AAAA.
+- **Instalador:** reconhece também o caminho antigo (`claudinho/hook.py`), e por isso troca a entrada em
+  vez de duplicar.
+- **Balões:** fundo inteiro na cor do estado, não só a borda: grafite com pontinhos andando
+  (trabalhando), verde com ✓ (pronto), vermelho com ! (precisa de você), azul (recado). Texto branco.
+- **Balões:** mais compactos. Largura máxima de 300 px, o título é cortado no fim e o status curto
+  ("2 min", "pronto · 24 s", "permissão: Bash") fica sempre inteiro, em negrito, à direita
+  (`sessoes.partes_balao`).
 
 ### Implantação
-- Rodar `C:\Python313\python.exe instalar_hooks.py` de novo: entra o evento `PostToolUseFailure`
-  (faz backup do settings.json e não mexe em outros hooks). Para desfazer: `--remover` e instalar a
-  versão anterior.
-- O hook passa a gravar `%LOCALAPPDATA%\claudinho\historico.jsonl` (uma linha por tarefa concluída).
+- **Hooks:** `C:\Python313\python.exe scripts\instalar_hooks.py` aponta o settings.json para
+  `src/hook.py` e acrescenta o evento `PostToolUseFailure` (faz backup e não mexe em outros hooks).
+  Feito nesta máquina em 05/11/2026.
+- **Repasse:** `hook.py` na raiz encaminha para `src/hook.py`, porque as sessões do Claude Code abertas
+  antes da mudança guardaram o caminho antigo (sem ele, o Python sai com 2 e o Claude Code entende como
+  bloqueio). Apagar o arquivo depois de reabrir todas as sessões.
+- **Início com o Windows:** a entrada `claudinho` do registro (HKCU\...\Run) passa a abrir
+  `src\app.py`. Atualizada nesta máquina; em outra, desligar e ligar de novo pelo menu.
+- **Recados:** quem chama o `falar.py` passa a usar `src\falar.py`.
+- **Histórico:** o hook passa a gravar `%LOCALAPPDATA%\claudinho\historico.jsonl` (uma linha por tarefa
+  concluída).
+- **Desfazer:** primeiro `scripts\instalar_hooks.py --remover` (o instalador antigo não reconhece
+  `src/hook.py`), depois voltar o código para o commit anterior, rodar o `instalar_hooks.py` da raiz e
+  desligar e ligar o "Iniciar com o Windows" pelo menu.
 
-## 0.3.0 (2026-11-03): animações, título e tempo, recados
+## [0.3.0] - 03/11/2026
 
-### Animações
-- `cenas.py` escolhe a cena pelo contexto, com prioridade fixa (ver [docs/ANIMACOES.md](docs/ANIMACOES.md)).
-- Por ferramenta: terminal (Bash/PowerShell), lupa (Read/Grep/Glob), lápis (Edit/Write), globo (web),
-  antena (MCP), clones (subagentes).
-- Interação: carinho, arrastar, quicar ao soltar, susto no clique, dança no duplo clique.
-- Ambiente: café de manhã, espreguiçar, bocejar, touca e cochilo mais cedo à noite.
-- Extras: "oi" ao abrir sessão, vassoura no `/compact`, suor e olheiras em tarefa longa, malabares com
-  3 sessões ou mais, gorro em dezembro.
-- Confete ao terminar e fogos em tarefa de mais de 10 min (`efeitos.py`).
-- Mini claudinhos para as outras sessões trabalhando.
-- Andar pela barra quando ocioso; modo discreto (espia da borda depois de 10 min sem nada).
+Animações, título e tempo, recados.
 
-### Recursos
-- Balões com o título da conversa e o tempo ("pronto em 12 min ✓"); tooltip com o resumo da resposta.
-- `falar.py`: qualquer script mostra um recado (`info`, `pronto` ou `atencao`).
-- Some em tela cheia (vídeo, jogo, apresentação); som e Telegram continuam.
-- Iniciar com o Windows (HKCU, pelo menu).
-- Menu **Recursos**: cada pacote liga e desliga na hora, gravando no `config.json`.
-- Hook grava `inicio`, `transcript`, `resumo`, `subagente_ts`, `compactando_ts`; eventos novos
+### Adicionado
+- **Animações:** `cenas.py` escolhe a cena pelo contexto, com prioridade fixa (ver
+  [docs/ANIMACOES.md](docs/ANIMACOES.md)).
+- **Animações:** por ferramenta: terminal (Bash/PowerShell), lupa (Read/Grep/Glob), lápis (Edit/Write),
+  globo (web), antena (MCP), clones (subagentes).
+- **Interação:** carinho, arrastar, quicar ao soltar, susto no clique, dança no duplo clique.
+- **Ambiente:** café de manhã, espreguiçar, bocejar, touca e cochilo mais cedo à noite.
+- **Extras:** "oi" ao abrir sessão, vassoura no `/compact`, suor e olheiras em tarefa longa, malabares
+  com 3 sessões ou mais, gorro em dezembro.
+- **Animações:** confete ao terminar e fogos em tarefa de mais de 10 min (`efeitos.py`).
+- **Animações:** mini claudinhos para as outras sessões trabalhando.
+- **Animações:** andar pela barra quando ocioso; modo discreto (espia da borda depois de 10 min sem nada).
+- **Balões:** título da conversa e tempo ("pronto em 12 min ✓"); tooltip com o resumo da resposta.
+- **Recados:** `falar.py`, para qualquer script mostrar um recado (`info`, `pronto` ou `atencao`).
+- **Tela cheia:** some em vídeo, jogo ou apresentação; som e Telegram continuam.
+- **Início com o Windows:** pelo menu (HKCU).
+- **Menu:** **Recursos**, em que cada pacote liga e desliga na hora, gravando no `config.json`.
+- **Hook:** grava `inicio`, `transcript`, `resumo`, `subagente_ts`, `compactando_ts`; eventos novos
   `SessionStart` e `PreCompact`.
 
-### Mudanças
-- Telegram só depois de 15 min de ausência, agrupado em no máximo uma mensagem a cada 10 min.
+### Alterado
+- **Telegram:** só depois de 15 min de ausência, agrupado em no máximo uma mensagem a cada 10 min.
 
-## 0.2.0 (2026-11-03): todas as sessões
+## [0.2.0] - 03/11/2026
 
-### Correções
-- Clique no balão traz a janela do VS Code já aberta. Antes, `code <pasta>` abria uma janela nova quando
-  o workspace tinha várias pastas.
-- O hook tenta de novo quando o app está lendo o arquivo (no Windows o `os.replace` falhava e o estado
+Todas as sessões.
+
+### Adicionado
+- **Balões:** sessões trabalhando aparecem em balões discretos.
+- **Animações:** digitar, rosto de monitor, pensar, olhar o relógio, desconjuntar, cochilar.
+- **Prévia:** `previa.py` gera a folha com todas as cenas.
+
+### Corrigido
+- **Clique:** o balão traz a janela do VS Code já aberta. Antes, `code <pasta>` abria uma janela nova
+  quando o workspace tinha várias pastas.
+- **Hook:** tenta de novo quando o app está lendo o arquivo (no Windows o `os.replace` falhava e o estado
   se perdia em silêncio).
-- O projeto da sessão é a pasta onde ela começou, mesmo depois de um `cd` para subpasta.
-- O hook aceita entrada com BOM.
+- **Hook:** o projeto da sessão é a pasta onde ela começou, mesmo depois de um `cd` para subpasta.
+- **Hook:** aceita entrada com BOM.
 
-### Melhorias
-- Sessões trabalhando aparecem em balões discretos.
-- Cenas: digitar, rosto de monitor, pensar, olhar o relógio, desconjuntar, cochilar.
-- `previa.py` gera a folha com todas as cenas.
+## [0.1.0] - 03/11/2026
 
-## 0.1.0 (2026-11-03): primeira versão
+Primeira versão.
 
-- Hook do Claude Code (só biblioteca padrão) grava o estado de cada sessão.
-- Mascote em pixel art com balões por sessão, som, clique que abre o VS Code e Telegram quando ausente.
-- `instalar_hooks.py` acrescenta os hooks sem mexer nos existentes.
+### Adicionado
+- **Hook:** hook do Claude Code (só biblioteca padrão) grava o estado de cada sessão.
+- **Mascote:** pixel art com balões por sessão, som, clique que abre o VS Code e Telegram quando ausente.
+- **Instalador:** `instalar_hooks.py` acrescenta os hooks sem mexer nos existentes.

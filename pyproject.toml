@@ -1,0 +1,4 @@
+# Só a configuração do pytest por enquanto (empacotamento: docs/PUBLICACAO.md, fase 2).
+[tool.pytest.ini_options]
+pythonpath = ["src", "scripts"]
+testpaths = ["tests"]

@@ -25,9 +25,10 @@ import rotina
 import sessoes
 from hook import pasta_dados
 
-PASTA = Path(__file__).resolve().parent
+PASTA = Path(__file__).resolve().parent     # src/
+RAIZ = PASTA.parent
 APP_PY = PASTA / "app.py"
-ARQUIVO_CONFIG = PASTA / "config.json"
+ARQUIVO_CONFIG = RAIZ / "config.json"
 LARGURA, ALTURA = 420, 440                 # espaço para balões e mini claudinhos; o vazio é transparente
 MAX_BALOES = 4
 # Balão pintado por inteiro na cor do estado, para bater o olho e saber: trabalhando (grafite com
@@ -61,7 +62,7 @@ PADRAO = {"som": True, "som_pronto": "", "som_atencao": "", "som_info": "", "tel
           "telegram_script": "", "ausente_minutos": 15, "telegram_intervalo_minutos": 10, "tamanho_pixel": 6,
           "atalho": "ctrl+alt+c", "fim_expediente": 18, "pausa_minutos": 50, "aniversario": "",
           "latitude": -9.97, "longitude": -67.81, "contexto_limite": 0}
-PASTA_SONS = PASTA / "sons"                # som_* vazio no config usa o 8-bit daqui
+PASTA_SONS = RAIZ / "assets" / "sons"      # som_* vazio no config usa o 8-bit daqui
 ARQUIVO_HISTORICO = "historico.jsonl"
 CLIMA_A_CADA = 30 * 60 * 1000
 CONTEXTO_RELER = 20                        # segundos entre leituras do fim do transcript
@@ -74,7 +75,7 @@ SOM_DO_HUMOR = {"info": "som_info", "pronto": "som_pronto", "atencao": "som_aten
 
 
 def carregar_config():
-    """config.json ao lado do app; valor faltando ou de tipo errado fica com o padrão."""
+    """config.json na raiz do projeto; valor faltando ou de tipo errado fica com o padrão."""
     try:
         dados = json.loads(ARQUIVO_CONFIG.read_text(encoding="utf-8"))
     except (OSError, ValueError):

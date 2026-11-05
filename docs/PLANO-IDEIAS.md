@@ -41,7 +41,7 @@ testada. `PostToolUseFailure` entra em `instalar_hooks.EVENTOS`.
 | 15 | Bom dia | volta depois de 30 min longe do teclado (ou de desbloquear o PC): espreguiça, acena e diz "bom dia" / "boa tarde" / "boa noite" | ✅ |
 | 17 | Clima de Rio Branco | Open-Meteo (sem chave) a cada 30 min, numa thread: guarda-chuva quando chove, leque no calor (gestos ociosos) | ✅ |
 | 18 | Datas especiais | chapéu de festa no aniversário (config `aniversario`, "dd/mm"), chapéu de palha em junho, óculos escuros na sexta depois das 14h | ✅ |
-| 20 | Som próprio | `tools/gerar_sons.py` cria três .wav 8-bit em `sons/`; config vazia usa esses | ✅ |
+| 20 | Som próprio | `scripts/gerar_sons.py` cria três .wav 8-bit em `assets/sons/`; config vazia usa esses | ✅ |
 
 Cada pacote novo tem chave em `app.RECURSOS`: `reacoes`, `contexto`, `produtividade`, `clima`,
 `datas`.

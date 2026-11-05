@@ -1,6 +1,7 @@
 """Acrescenta (ou remove, com --remover) os hooks do claudinho em ~/.claude/settings.json.
 
-Não mexe em nenhum outro hook: só entra e sai o que aponta para este hook.py. Faz backup antes.
+Não mexe em nenhum outro hook: só entra e sai o que aponta para o hook.py do claudinho
+(src/hook.py, ou o caminho antigo na raiz). Faz backup antes.
 """
 
 import json
@@ -10,7 +11,8 @@ import time
 from pathlib import Path
 
 CONFIG = Path.home() / ".claude" / "settings.json"
-HOOK = Path(__file__).resolve().parent / "hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "src" / "hook.py"
+NOSSOS = ("claudinho/hook.py", "claudinho/src/hook.py")   # o da raiz é o caminho de antes de 05/11/2026
 PYTHON = Path(getattr(sys, "_base_executable", sys.executable))   # o do sistema: o hook só usa stdlib
 EVENTOS = {                        # evento -> matcher (None = todos)
     "UserPromptSubmit": None,
@@ -31,7 +33,7 @@ def comando():
 
 
 def eh_nosso(grupo):
-    return any("claudinho/hook.py" in str(h.get("command", "")) for h in grupo.get("hooks", []))
+    return any(n in str(h.get("command", "")) for h in grupo.get("hooks", []) for n in NOSSOS)
 
 
 def aplicar(config, instalar):

@@ -28,7 +28,7 @@ def test_recado_quebrado_ou_humor_estranho(tmp_path):
 
 
 def test_linha_de_comando_com_I(tmp_path):
-    r = subprocess.run([sys.executable, "-I", str(RAIZ / "falar.py"), "deploy", "ok", "--humor", "atencao"],
+    r = subprocess.run([sys.executable, "-I", str(RAIZ / "src" / "falar.py"), "deploy", "ok", "--humor", "atencao"],
                        capture_output=True, env={"CLAUDINHO_DADOS": str(tmp_path), "SYSTEMROOT": r"C:\Windows"})
     assert r.returncode == 0, r.stderr
     [recado], _ = sessoes.ler_recados(tmp_path / "recados")

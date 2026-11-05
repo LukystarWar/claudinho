@@ -1,6 +1,6 @@
 """Mostra um recado no claudinho a partir de qualquer script.
 
-    python -I c:/xampp/htdocs/claudinho/falar.py "build pronto" [--humor info|pronto|atencao] [--segundos 20]
+    python -I c:/xampp/htdocs/claudinho/src/falar.py "build pronto" [--humor info|pronto|atencao] [--segundos 20]
 
 Só biblioteca padrão e nada importado do projeto (com -I a pasta do script não entra no sys.path).
 """

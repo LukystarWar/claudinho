@@ -1,6 +1,6 @@
-"""Gera os três sons 8-bit do claudinho em sons/ (pronto, atencao, info). Só biblioteca padrão.
+"""Gera os três sons 8-bit do claudinho em assets/sons/ (pronto, atencao, info). Só biblioteca padrão.
 
-    python tools/gerar_sons.py
+    python scripts/gerar_sons.py
 
 Onda quadrada com envelope curto, no espírito do pixel art. Os .wav ficam versionados; rode de novo só
 para mudar as notas.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 TAXA = 22050
 VOLUME = 0.28
-PASTA = Path(__file__).resolve().parent.parent / "sons"
+PASTA = Path(__file__).resolve().parent.parent / "assets" / "sons"
 
 # nota em Hz, duração em segundos (0 Hz = pausa)
 SONS = {

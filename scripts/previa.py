@@ -1,15 +1,18 @@
-"""Gera previa.png com todas as cenas do mascote, para conferir o desenho sem esperar o Claude Code."""
+"""Gera assets/previa.png com todas as cenas do mascote, para conferir o desenho sem esperar o Claude Code."""
 
 import sys
 from pathlib import Path
 
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "src"))
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
-import cenas
-import desenho
-import efeitos
-from cenas import Contexto
+import cenas  # noqa: E402  (depois do sys.path)
+import desenho  # noqa: E402
+import efeitos  # noqa: E402
+from cenas import Contexto  # noqa: E402
 
 T = 1000.0      # instante base; cada cena escolhe t e desde para cair onde queremos
 C = Contexto
@@ -77,7 +80,7 @@ def main(px=7):
         p.setFont(QFont("Segoe UI", 8))
         p.drawText(QRectF(x - margem, y + h + 2, celula_w, 18), Qt.AlignCenter, legenda)
     p.end()
-    saida = Path(__file__).resolve().parent / "previa.png"
+    saida = RAIZ / "assets" / "previa.png"
     img.save(str(saida))
     print(saida)
 

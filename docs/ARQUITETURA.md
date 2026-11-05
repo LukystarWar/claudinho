@@ -20,6 +20,16 @@ script qualquer ──> falar.py ───────────────�
 Os produtores (hook e falar) e o app só conversam por arquivo. Assim o hook não depende do app estar
 aberto, e o app pode ser fechado, reaberto ou trocado sem mexer nos hooks.
 
+## Pastas
+
+| Pasta | O que tem |
+|---|---|
+| `src/` | todos os módulos do app, do hook e do `falar.py` (rodam com `src/` no `sys.path`) |
+| `scripts/` | `instalar_hooks.py`, `previa.py`, `gerar_sons.py`: rodam à mão, não fazem parte do app |
+| `assets/` | `previa.png` e `sons/` |
+| `tests/` | pytest; o `pyproject.toml` põe `src/` e `scripts/` no caminho |
+| raiz | `config.json` (lido e gravado pelo app) e `hook.py`, repasse temporário para `src/hook.py` |
+
 ## Camadas
 
 | Camada | Arquivos | Regra |
@@ -106,7 +116,7 @@ função `_nome` em `desenho.py` se precisar, linha em `previa.py`, linha no
 de graça) e `ctx.ligado("chave")` onde a cena é escolhida.
 
 **Evento novo do hook:** tratar em `hook.processar`, acrescentar em `instalar_hooks.EVENTOS`, rodar
-`C:\Python313\python.exe instalar_hooks.py` (idempotente, faz backup) e medir o tempo do hook.
+`C:\Python313\python.exe scripts\instalar_hooks.py` (idempotente, faz backup) e medir o tempo do hook.
 
 ## Armadilhas já resolvidas (não reintroduzir)
 

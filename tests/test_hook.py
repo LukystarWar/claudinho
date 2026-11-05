@@ -52,9 +52,24 @@ def test_session_id_perigoso_e_ignorado(tmp_path):
 
 def test_entrada_lixo_nao_quebra_e_sai_com_zero(tmp_path):
     for entrada in (b"", b"{nao e json", b"[1, 2]", b'{"session_id": 5}'):
-        r = subprocess.run([sys.executable, "-I", str(RAIZ / "hook.py")], input=entrada,
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "src" / "hook.py")], input=entrada,
                            capture_output=True, env={"CLAUDINHO_DADOS": str(tmp_path), "SYSTEMROOT": "C:\\Windows"})
         assert r.returncode == 0 and r.stdout == b"" and r.stderr == b""
+
+
+def test_repasse_da_raiz_grava_e_sai_com_zero(tmp_path):
+    env = {"CLAUDINHO_DADOS": str(tmp_path), "SYSTEMROOT": "C:\\Windows"}
+    for entrada in (json.dumps(evento("Stop")).encode(), b"{nao e json"):
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "hook.py")], input=entrada, capture_output=True, env=env)
+        assert r.returncode == 0 and r.stdout == b"" and r.stderr == b""
+    assert ler(tmp_path / "sessoes")["estado"] == "pronto"
+
+
+def test_instalador_troca_o_caminho_antigo_da_raiz():
+    antigo = {"hooks": [{"type": "command", "command": '"C:/Python313/python.exe" -I "C:/xampp/htdocs/claudinho/hook.py"'}]}
+    instalado = instalar_hooks.aplicar({"hooks": {"Stop": [antigo]}}, True)
+    assert [g["hooks"][0]["command"] for g in instalado["hooks"]["Stop"]] == [instalar_hooks.comando()]
+    assert "claudinho/src/hook.py" in instalar_hooks.comando()
 
 
 def test_instalador_preserva_outros_hooks_e_remove_so_os_seus():

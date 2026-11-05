@@ -2,7 +2,7 @@
 
 Hoje o claudinho é **pessoal**: depende do `telegram-api` local, de caminhos como `C:\Python313` e
 `c:\xampp\htdocs`, é só Windows e usa um personagem que lembra o Clawd (marca da Anthropic).
-Para virar projeto público, precisa das fases abaixo. Levantado em 2026-11-03.
+Para virar projeto público, precisa das fases abaixo. Levantado em 03/11/2026.
 
 ## Fase 0: decidir o posicionamento (antes de tudo)
 
@@ -15,7 +15,7 @@ Outros projetos parecidos não concorrem diretamente: [pet-clawd](https://github
 (Mac, chat com o pet, não lê sessões), [clawd-pet](https://github.com/abderrahimghazali/clawd-pet)
 (galeria de SVGs) e [clawd-desktop](https://github.com/Adriyache32/clawd-desktop) (Linux/GTK).
 
-- [x] **Decidido em 2026-11-03: caminho A.** O usuário achou o nosso mais bonito e refinado; vamos publicar
+- [x] **Decidido em 03/11/2026: caminho A.** O usuário achou o nosso mais bonito e refinado; vamos publicar
       e divulgar com vídeo. O personagem original precisa ser tão carismático quanto o atual (é o trabalho
       criativo principal da publicação).
 - Caminhos que foram considerados:
@@ -46,8 +46,9 @@ Outros projetos parecidos não concorrem diretamente: [pet-clawd](https://github
 
 ## Fase 2: estrutura de pastas e empacotamento
 
+- [x] Pastas `src/`, `scripts/` e `assets/` e pytest pelo `pyproject.toml` (05/11/2026, Padrão CastroLabs v1.0).
 - [ ] Pacote `src/<nome>/` com `nucleo/` (sessoes, cenas), `desenho/` (desenho, efeitos, skins),
-      `plataforma/`, `notificadores/`, `app.py`; ferramentas (`previa`, `instalar_hooks`) em `ferramentas/`.
+      `plataforma/`, `notificadores/`, `app.py`; ferramentas (`previa`, `instalar_hooks`) continuam em `scripts/`.
 - [ ] `pyproject.toml` com versão única e comandos: `<nome>` (app), `<nome>-falar`, `<nome>-hooks install/remove`.
 - [ ] Instalação por `pipx install` e um `.exe` (PyInstaller) nos releases.
 - [ ] Manter `hook.py` e `falar.py` só com biblioteca padrão (regra de ouro do desempenho).

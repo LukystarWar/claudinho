@@ -1,19 +1,29 @@
 # claudinho
 
+Regras comuns dos projetos CastroLabs (mudanças, changelog, credenciais, IA): @GOVERNANCA.md
+
 Mascote de área de trabalho (PySide6-Essentials, Windows) que mostra o estado das sessões do Claude Code.
-Visão geral e instalação: [README.md](README.md). Fluxo, formatos, como estender e armadilhas:
-[docs/ARQUITETURA.md](docs/ARQUITETURA.md). Cenas: [docs/ANIMACOES.md](docs/ANIMACOES.md).
-Registrar mudanças no [CHANGELOG.md](CHANGELOG.md).
+Visão geral e instalação: [README.md](README.md). Fluxo, pastas, formatos, como estender e armadilhas:
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md). Cenas: [docs/ANIMACOES.md](docs/ANIMACOES.md). Plano de
+publicação: [docs/PUBLICACAO.md](docs/PUBLICACAO.md). Registrar mudanças no [CHANGELOG.md](CHANGELOG.md).
+
+Código em `src/`, utilitários (instalador, prévia, sons) em `scripts/`, imagens e sons em `assets/`.
 
 ## Regras
 
-- `hook.py` roda a cada ferramenta do Claude Code: **só biblioteca padrão**, nada de import pesado,
-  nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~80 ms).
+- `src/hook.py` roda a cada ferramenta do Claude Code: **só biblioteca padrão**, nada de import pesado,
+  nunca imprime e sempre sai com 0. Medir o tempo depois de qualquer mudança (hoje ~85 ms).
+- `hook.py` na raiz é só um repasse para `src/hook.py`, para as sessões abertas antes de 05/11/2026.
+  Não pôr lógica nele; apagar quando todas as sessões tiverem sido reabertas.
 - Lógica fica em módulos puros com teste: `sessoes.py` (estado, título, Telegram, contexto, histórico),
-  `cenas.py` (qual cena) e `rotina.py` (pausa, bom dia, arremesso, clima, datas). `desenho.py` só pinta a pose; cena nova = caso em `cenas.cena` + pose em
-  `desenho.quadro` + linha no `previa.py` para conferir.
+  `cenas.py` (qual cena) e `rotina.py` (pausa, bom dia, arremesso, clima, datas). `desenho.py` só pinta a
+  pose; cena nova = caso em `cenas.cena` + pose em `desenho.quadro` + linha no `scripts/previa.py` para
+  conferir.
 - Todo pacote novo ganha uma chave em `app.RECURSOS` (liga e desliga pelo menu).
 - A janela nunca rouba o foco (`WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`).
-- `instalar_hooks.py` só acrescenta ou remove as entradas que apontam para este `hook.py`; os hooks do
-  Claude Notifier (`~/.claude/hooks/claude-notifier-*.ps1`) ficam intactos.
+- `scripts/instalar_hooks.py` só acrescenta ou remove as entradas que apontam para o `hook.py` do
+  claudinho; os hooks do Claude Notifier (`~/.claude/hooks/claude-notifier-*.ps1`) ficam intactos.
+- Caminho usado de fora (`src/hook.py` no settings.json, `src/app.py` no início com o Windows,
+  `src/falar.py` em scripts) não muda sem a seção Implantação no CHANGELOG.
 - Testes: `.\.venv\Scripts\python -m pytest -q`.
+- Ficha no catálogo: `c:\xampp\htdocs\castrolabs-manual\src\content\docs\catalogo\claudinho.md`.

@@ -1,8 +1,8 @@
 # Mapa de animações
 
-![todas as cenas](../previa.png)
+![todas as cenas](../assets/previa.png)
 
-A folha acima é gerada por `.\.venv\Scripts\python previa.py`. Rode de novo depois de mexer em
+A folha acima é gerada por `.\.venv\Scripts\python scripts\previa.py`. Rode de novo depois de mexer em
 qualquer cena e confira antes de abrir o app.
 
 ## Como uma cena é escolhida
