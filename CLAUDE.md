@@ -25,5 +25,9 @@ Código em `src/`, utilitários (instalador, prévia, sons) em `scripts/`, image
   claudinho; os hooks do Claude Notifier (`~/.claude/hooks/claude-notifier-*.ps1`) ficam intactos.
 - Caminho usado de fora (`src/hook.py` no settings.json, `src/app.py` no início com o Windows,
   `src/falar.py` em scripts) não muda sem a seção Implantação no CHANGELOG.
+- `config.json` é local de cada máquina e fica fora do git; o versionado é `config.example.json`, sem
+  caminhos nem dados pessoais. Chave nova de config: entra em `app.PADRAO` e no exemplo.
+- Instalação em outra máquina: `scripts/instalar.ps1` (venv, dependências, config, hooks). Mantê-lo
+  funcionando com `git clone` limpo.
 - Testes: `.\.venv\Scripts\python -m pytest -q`.
 - Ficha no catálogo: `c:\xampp\htdocs\castrolabs-manual\src\content\docs\catalogo\claudinho.md`.

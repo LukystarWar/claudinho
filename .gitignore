@@ -15,3 +15,6 @@ credenciais*.json
 *service-account*.json
 CLAUDE.local.md
 local/
+
+# Configuração de cada máquina (copiada de config.example.json na instalação)
+config.json

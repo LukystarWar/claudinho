@@ -58,7 +58,7 @@ fones de ouvido), **Últimas tarefas** (as 10 últimas, clicar abre o VS Code), 
 ## Telegram
 
 Se você estiver longe do teclado há `ausente_minutos` (15), o que acontecer nesse tempo vai para o seu
-bot via `c:\xampp\htdocs\telegram-api\telegram.py`, agrupado em no máximo uma mensagem a cada
+bot pelo script indicado em `telegram_script` (desligado por padrão), agrupado em no máximo uma mensagem a cada
 `telegram_intervalo_minutos` (10), com o resumo da resposta.
 
 ## Recados de qualquer script
@@ -105,12 +105,45 @@ Código em `src/`, utilitários em `scripts/`, imagens e sons em `assets/`.
 
 ## Instalar
 
+Requisitos: **Windows 10 ou 11**, **Python 3.10 ou mais novo** (python.org, com o "py launcher"), git e o
+Claude Code.
+
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\pip install -r requirements-dev.txt
-C:\Python313\python.exe scripts\instalar_hooks.py  # --remover desfaz; faz backup do settings.json
-.\.venv\Scripts\pythonw.exe src\app.py              # abre sem terminal
+git clone https://github.com/LukystarWar/claudinho.git
+cd claudinho
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
+.\.venv\Scripts\pythonw.exe src\app.py          # abre o mascote sem terminal
 ```
+
+O `instalar.ps1` cria o `.venv`, instala o PySide6, copia `config.example.json` para `config.json` e liga
+os hooks em `~/.claude/settings.json` (com backup; os seus outros hooks ficam intactos). Pode rodar de novo
+sem medo. Depois **reinicie as sessões do Claude Code que já estavam abertas**, para elas lerem os hooks.
+
+Para abrir junto com o Windows: botão direito no mascote > **Iniciar com o Windows**.
+
+### Atualizar
+
+```powershell
+cd claudinho
+git pull
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
+```
+
+Feche o mascote (bandeja > Sair) antes e abra de novo depois. O `config.json` é seu e o `git pull` não o
+toca; opções novas entram sozinhas com o valor padrão.
+
+### Desinstalar
+
+```powershell
+.\.venv\Scripts\python.exe scripts\instalar_hooks.py --remover
+```
+
+### Configurar
+
+Edite o `config.json` (a explicação de cada chave está em `_ajuda`) ou use o menu do mascote. O que mais
+vale ajustar: `latitude` e `longitude` (clima; o padrão é Rio Branco), `aniversario` (`"dd/mm"`),
+`tamanho_pixel` e `atalho`. O Telegram vem desligado: para usar, ponha `"telegram": true` e em
+`telegram_script` o caminho de um script que aceite `python script.py texto "mensagem"`.
 
 ## Testes
 
@@ -119,7 +152,18 @@ C:\Python313\python.exe scripts\instalar_hooks.py  # --remover desfaz; faz backu
 .\.venv\Scripts\python scripts\previa.py            # folha com todas as cenas
 ```
 
-Uso pessoal: o visual lembra o Clawd, mascote do Claude Code (marca da Anthropic). Não distribuir o personagem.
+## Privacidade
+
+Tudo roda na sua máquina. O claudinho lê o estado das sessões gravado pelos hooks, o título da conversa e o
+resumo da resposta (do transcript local do Claude Code). Nada sai do computador, a não ser que você ligue o
+Telegram (`telegram_script`) ou o clima (consulta o Open-Meteo com a latitude e a longitude do config).
+
+## Aviso
+
+Projeto independente, **sem vínculo com a Anthropic**. "Claude" e "Claude Code" são marcas da Anthropic, e
+o visual do mascote é inspirado no Clawd, o mascote do Claude Code. Código sob licença [MIT](LICENSE); a
+licença cobre o código, não dá direito sobre marcas ou personagens de terceiros. Feito com o Claude Code
+(código escrito com IA, decisões e revisão humanas).
 
 ---
 

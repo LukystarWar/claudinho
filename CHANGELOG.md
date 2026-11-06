@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Implantação
+- `config.json` deixou de ser versionado (agora no `.gitignore`); o arquivo desta máquina continua onde
+  está. O repositório traz `config.example.json`. Outras máquinas: rodar `scripts\instalar.ps1`.
+- Voltar atrás: `git revert` do commit e `git add -f config.json`.
+
+### Adicionado (publicação)
+- `LICENSE` (MIT), seções Privacidade e Aviso de não afiliação no README (substituem o "não distribuir").
+
+### Alterado
+- **Instalação:** `scripts/instalar.ps1` faz venv, dependências, config e hooks de uma vez; README com
+  instalar, atualizar, desinstalar e configurar, sem caminhos fixos de Python.
+- **Telegram:** vem desligado e sem script no exemplo de config.
+
 ### Adicionado
 - **Projeto:** `GOVERNANCA.md` (Padrão CastroLabs v1.0), bloco de segredos no `.gitignore` e rodapé no
   README. Ficha no Manual CastroLabs (`castrolabs-manual`).
