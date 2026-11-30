@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Alterado (página do projeto)
+- README com novo topo (mascote, selos e algumas cenas, geradas por `scripts/destaque.py`), seção do que
+  ele não faz e rodapé só com a marca. Padrão Castro Labs v1.3 (era v1.0). Caminhos locais saíram do
+  README, do CLAUDE.md e de dois comentários no código.
+
 ### Adicionado (sandbox)
 - `scripts/sandbox.py`: o mascote de verdade numa tela de mentira, com hitboxes ligáveis, estados, cenas,
   sessões, onde ficar e recursos forçados, janelas e textos de mentira, pausa, quadro a quadro e câmera

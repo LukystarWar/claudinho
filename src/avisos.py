@@ -87,7 +87,7 @@ def focar_vscode(projeto, pasta):
 
 
 def telegram(script, texto):
-    """Manda o texto pelo telegram-api (c:/xampp/htdocs/telegram-api/telegram.py)."""
+    """Manda o texto pelo script de Telegram do config (`telegram_script`)."""
     if not script or not Path(script).is_file():
         return False
     subprocess.Popen([sys.executable, script, "texto", texto], creationflags=SEM_JANELA,

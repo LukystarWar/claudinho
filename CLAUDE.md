@@ -1,6 +1,6 @@
 # claudinho
 
-Regras comuns dos projetos CastroLabs (mudanças, changelog, credenciais, IA): @GOVERNANCA.md
+Regras comuns dos projetos Castro Labs (mudanças, changelog, credenciais, IA): @GOVERNANCA.md
 
 Mascote de área de trabalho (PySide6-Essentials, Windows) que mostra o estado das sessões do Claude Code.
 Visão geral e instalação: [README.md](README.md). Fluxo, pastas, formatos, como estender e armadilhas:
@@ -33,4 +33,5 @@ Código em `src/`, utilitários (instalador, prévia, sons) em `scripts/`, image
 - Instalação em outra máquina: `scripts/instalar.ps1` (venv, dependências, config, hooks). Mantê-lo
   funcionando com `git clone` limpo.
 - Testes: `.\.venv\Scripts\python -m pytest -q`.
-- Ficha no catálogo: `c:\xampp\htdocs\castrolabs-manual\src\content\docs\catalogo\claudinho.md`.
+- Mudou o que o projeto faz, a instalação ou a situação: levar para a ficha no catálogo do Manual Castro
+  Labs (caminho no `CLAUDE.local.md`).

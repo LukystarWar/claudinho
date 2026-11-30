@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 
-# Padrão CastroLabs (modelos/gitignore-base): configuração local e segredos
+# Padrão Castro Labs (modelos/gitignore-base): configuração local e segredos
 .env
 .env.*
 !.env.example

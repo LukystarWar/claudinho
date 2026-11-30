@@ -1,11 +1,30 @@
-# claudinho
+<p align="center">
+  <img src="assets/logo.png" alt="claudinho" width="120">
+</p>
 
-Mascote em pixel art que fica no canto da tela e mostra o que cada sessão do Claude Code está fazendo,
-para trabalhar com o VS Code minimizado.
+<h1 align="center">claudinho</h1>
 
-![todas as cenas](assets/previa.png)
+<p align="center">
+  Mascote em pixel art que fica no canto da tela e mostra o que cada sessão do Claude Code está fazendo,
+  para trabalhar com o VS Code minimizado.
+</p>
 
-Documentação: [arquitetura](docs/ARQUITETURA.md) · [mapa de animações](docs/ANIMACOES.md) · [histórico](CHANGELOG.md)
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=ffffff">
+  <img alt="PySide6" src="https://img.shields.io/badge/PySide6-41CD52?style=flat-square&logo=qt&logoColor=ffffff">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=flat-square">
+  <img alt="Licença MIT" src="https://img.shields.io/badge/Licen%C3%A7a-MIT-8A8780?style=flat-square">
+</p>
+
+<p align="center">
+  <img src="assets/destaque.png" alt="Algumas cenas: trabalhando, lendo, precisa de você, teste passou, descendo e pausa">
+</p>
+
+<p align="center">
+  <a href="docs/ARQUITETURA.md">Arquitetura</a> ·
+  <a href="docs/ANIMACOES.md">Todas as animações</a> ·
+  <a href="CHANGELOG.md">Histórico</a>
+</p>
 
 ## O que ele mostra
 
@@ -86,7 +105,7 @@ bot pelo script indicado em `telegram_script` (desligado por padrão), agrupado 
 ## Recados de qualquer script
 
 ```powershell
-python -I c:\xampp\htdocs\claudinho\src\falar.py "backup concluído" --humor pronto --segundos 60
+python -I <pasta-do-claudinho>\src\falar.py "backup concluído" --humor pronto --segundos 60
 ```
 
 Humor `info` (azul, padrão), `pronto` ou `atencao`. Serve para scripts longos, tarefas agendadas ou
@@ -126,7 +145,7 @@ Código em `src/`, utilitários em `scripts/`, imagens e sons em `assets/`.
 | `mundo.py` | porta única do app para tela, relógio, arquivos e efeitos |
 | `scripts/sandbox.py` | janela de testes com tela de mentira e hitboxes |
 | `scripts/instalar_hooks.py` | acrescenta ou remove os hooks no `~/.claude/settings.json` |
-| `scripts/previa.py`, `scripts/gerar_sons.py` | folha com todas as cenas, sons 8-bit |
+| `scripts/previa.py`, `scripts/destaque.py`, `scripts/gerar_sons.py` | folha de cenas, imagens do README, sons 8-bit |
 
 ## Instalar
 
@@ -198,6 +217,12 @@ só para achar área sem conteúdo: a imagem fica na memória, não é salva nem
 resumo da resposta (do transcript local do Claude Code). Nada sai do computador, a não ser que você ligue o
 Telegram (`telegram_script`) ou o clima (consulta o Open-Meteo com a latitude e a longitude do config).
 
+## O que ele não faz
+
+- Não roda fora do Windows.
+- Não responde nem aprova nada no Claude Code: só mostra o estado e leva você até a janela.
+- Não substitui as notificações do sistema: se estiver fechado, nada é avisado.
+
 ## Aviso
 
 Projeto independente, **sem vínculo com a Anthropic**. "Claude" e "Claude Code" são marcas da Anthropic, e
@@ -209,8 +234,6 @@ licença cobre o código, não dá direito sobre marcas ou personagens de tercei
 
 <p align="center">
   <sub>
-    Um projeto <b>CastroLabs</b>, desenvolvido por <b>Lucas Castro</b>.<br>
-    Padrões e catálogo dos projetos no
-    <a href="https://github.com/LukystarWar/castrolabs-manual">Manual CastroLabs</a>.
+    Um projeto <b>Castro Labs</b>.
   </sub>
 </p>

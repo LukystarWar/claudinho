@@ -1,13 +1,13 @@
 # Governança
 
-> **Padrão CastroLabs v1.0 (05/11/2026).** Cópia do modelo mantido em
+> **Padrão Castro Labs v1.3 (29/11/2026).** Cópia do modelo mantido em
 > `LukystarWar/castrolabs-manual`, pasta `modelos/`. Não editar aqui: mudança
 > no padrão é feita no modelo e copiada para todos os projetos. O que é
 > específico deste projeto (como rodar, onde publicar, onde ficam as
 > credenciais) fica no `CLAUDE.md` e no `README.md`.
 
-Regras que todo projeto pessoal ou da CastroLabs segue, resumidas da seção
-Governança do Manual CastroLabs. Valem para quem desenvolve e para
+Regras que todo projeto pessoal ou da Castro Labs segue, resumidas da seção
+Governança do Manual Castro Labs. Valem para quem desenvolve e para
 assistentes de IA. Projeto da Cooperacre segue o Padrão Cooperacre, não este.
 
 ## Mudanças
@@ -63,9 +63,16 @@ assistentes de IA. Projeto da Cooperacre segue o Padrão Cooperacre, não este.
   (`sessoes.py`, `cenas.py`).
 - Testes, simuladores e dados fictícios ficam em `tests/`. Dados reais usados
   só para conferência local ficam em `local/`, fora do git.
-- `CLAUDE.md` versionado e enxuto: contexto, como testar e regras do projeto.
-  O que é só da máquina ou pessoal (caminhos locais, contas, preferências)
-  vai para `CLAUDE.local.md`, fora do git.
+- `CLAUDE.md` versionado e enxuto: o que é preciso para manter o projeto de
+  outra máquina (stack, como testar, como publicar e as regras de que o
+  código depende). Detalhes, dado pessoal ou sensível e contexto de negócio
+  (caminhos locais, contas, preferências, combinados) vão para
+  `CLAUDE.local.md`, fora do git e sem backup por ele.
+- Projeto novo parte de `modelos/README-modelo.md`, `modelos/CLAUDE-modelo.md`
+  e `modelos/CLAUDE.local-modelo.md`.
+- Hospedagem que publica a pasta do repositório (Netlify, GitHub Pages)
+  bloqueia na configuração o que não é do site: `*.md`, `docs/`, testes e
+  `.claude/`. Senão o `CLAUDE.md` e a documentação ficam abertos na internet.
 - Planos e listas de tarefas vivem em `docs/` enquanto o trabalho dura. Na
   entrega sem pendências, o plano é apagado; o que continua valendo
   (decisões, como funciona, próximos passos) fica em `docs/`, e a versão
@@ -117,8 +124,9 @@ Vale quando o repositório é (ou vai ser) aberto.
 
 ## Documentação
 
-- `README.md` termina com o rodapé padrão que aponta para o Manual
-  CastroLabs.
+- `README.md` termina com o rodapé padrão. Em projeto privado ele aponta
+  para o Manual Castro Labs; em projeto público fica só a marca, sem o link
+  (o Manual é privado e o visitante receberia erro).
 - Mudança que altera o que a ficha do manual diz (o que o projeto faz,
   stack, onde roda, como instalar, situação) é levada para a ficha.
 - Repositório na conta `LukystarWar` no GitHub.
