@@ -1,6 +1,7 @@
 """Lê sessões e recados e resume o que o mascote deve mostrar. Sem Qt, para testar."""
 
 import json
+import textwrap
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -268,6 +269,41 @@ def partes_balao(sessao, titulo_conversa="", agora=None, com_tempo=True):
             return nome, "pergunta"
         return nome, f"permissão: {sessao.ferramenta}" if sessao.ferramenta else "precisa de você"
     return nome, "parado" if sessao.estado == "parado" else "aberta"
+
+
+def partes_compactas(sessao, titulo_conversa="", agora=None, com_tempo=True, repetido=False):
+    """Balão recolhido: ("code", "4 min"). Duas sessões na mesma pasta ganham um pedaço do título."""
+    nome = sessao.projeto
+    if repetido and titulo_conversa:
+        curto = titulo_conversa if len(titulo_conversa) <= 14 else titulo_conversa[:13].rstrip() + "…"
+        nome += f" · {curto}"
+    if sessao.estado == "pronto":
+        return nome, "pronto"
+    if sessao.estado == "atencao" and sessao.ferramenta not in ("", "AskUserQuestion"):
+        return nome, "permissão"
+    return nome, partes_balao(sessao, "", agora, com_tempo)[1]
+
+
+def detalhes(sessao, titulo_conversa="", agora=None, uso=None, largura=46):
+    """Linhas que aparecem com o mouse em cima do balão."""
+    linhas = [titulo_conversa] if titulo_conversa else []
+    if sessao.estado == "atencao":
+        if sessao.ferramenta not in ("", "AskUserQuestion"):
+            linhas.append(f"permissão: {sessao.ferramenta}")
+        if sessao.detalhe:
+            linhas += textwrap.wrap(f"quer rodar: {sessao.detalhe}", largura, max_lines=3, placeholder=" …")
+    elif sessao.estado == "pronto":
+        if sessao.inicio > 0 and sessao.ts - sessao.inicio >= 1:
+            linhas.append(f"levou {duracao(sessao.ts - sessao.inicio)}")
+        if sessao.resumo:
+            linhas += textwrap.wrap(sessao.resumo, largura, max_lines=3, placeholder=" …")
+    elif sessao.estado == "trabalhando" and sessao.ferramenta:
+        linhas.append(f"última ferramenta: {sessao.ferramenta}")
+    if sessao.tarefas and sessao.tarefas[1]:
+        linhas.append(f"tarefas: {sessao.tarefas[0]} de {sessao.tarefas[1]}")
+    if uso:
+        linhas.append(f"contexto: {uso[0] // 1000} mil tokens ({uso[1]:.0%})")
+    return linhas
 
 
 def frase(sessao, titulo_conversa="", agora=None, com_tempo=True):

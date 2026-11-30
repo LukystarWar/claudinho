@@ -9,7 +9,7 @@ import math
 import random
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
 
 import cenas
 
@@ -62,7 +62,7 @@ def quadro(ctx):
     nome = cenas.cena(ctx)
     pose = {"cena": nome, "t": t, "dy": 0.0, "olhos": "fechado" if ctx.piscando else "aberto",
             "olhar": (0, 0), "braco_esq": "esq_baixo", "braco_dir": "dir_baixo", "enfeite": None,
-            "pe_batendo": False, "pernas": "normal", "rosto": "normal", "props": [], "glitch": None,
+            "pe_batendo": False, "pernas": "normal", "direcao": 0, "rosto": "normal", "props": [], "glitch": None,
             "achatado": False, "inclinar": 0, "boca": False, "lupa": None, "tarefas": ctx.tarefas,
             "desde_cena": ctx.reacao_ts, **cenas.enfeites(ctx, nome)}
     alterna = lambda freq: int(t * freq) % 2 == 0
@@ -72,6 +72,8 @@ def quadro(ctx):
         pose["dy"] = -1 if t % 3.0 < 1.5 else 0
     elif nome == "olhar":
         pose["olhar"] = (-1, 0) if t % 3.0 < 1.5 else (1, 0)
+    elif nome == "sentado":                      # olha um lado, o outro e a frente
+        pose["olhar"] = ((-1, 0), (1, 0), (0, 0))[int(t / 2.5) % 3]
     elif nome == "relogio":
         pose.update(braco_esq="esq_relogio", olhar=(-1, -1), props=["relogio"])
         pose["pe_batendo"] = ctx.estado == "atencao" and alterna(6)
@@ -123,9 +125,11 @@ def quadro(ctx):
         pose.update(olhos="feliz", enfeite="♥", dy=-1 if t % 1.6 < 0.8 else 0)
     elif nome == "arrastado":
         pose.update(olhos="arregalado", pernas="balanca")
-    elif nome == "quicando":
-        dt = t - ctx.interacao_desde
+    elif nome in ("quicando", "pousando"):
+        dt = t - (ctx.pouso_ts if nome == "pousando" else ctx.interacao_desde)
         pose.update(achatado=dt < 0.15, dy=0 if dt < 0.15 else pulo(dt - 0.15, 2))
+    elif nome == "impulso":
+        pose.update(achatado=True, olhos="fechado")
     elif nome == "susto":
         dt = t - ctx.interacao_desde
         pose.update(olhos="arregalado", enfeite="!", dy=-3 * max(0.0, 1 - dt / 0.5))
@@ -134,8 +138,20 @@ def quadro(ctx):
         pose.update(inclinar=1 if lado else -1, olhos="feliz", pernas="anda",
                     braco_esq="esq_cima" if lado else "esq_baixo",
                     braco_dir="dir_baixo" if lado else "dir_cima")
-    elif nome == "andando":
-        pose.update(pernas="anda", dy=-1 if alterna(4) else 0)
+    elif nome == "andando":                      # inclina, olha para onde vai e dá o gingado
+        pose.update(pernas="anda", dy=-0.5 if alterna(12) else 0, direcao=ctx.direcao,
+                    inclinar=0.5 * ctx.direcao, olhar=(ctx.direcao, 0))
+    elif nome == "freando":                      # corpo para trás, pé da frente travando
+        pose.update(pernas="freia", direcao=ctx.direcao, inclinar=-0.75 * ctx.direcao, olhar=(ctx.direcao, 0),
+                    olhos="arregalado" if t - ctx.freada_ts < 0.15 else "aberto")
+    elif nome == "saltando":
+        pose.update(pernas="balanca", braco_esq="esq_cima", braco_dir="dir_cima", olhar=(ctx.direcao, -1))
+    elif nome == "paraquedas":                   # o guarda-chuva da chuva, segurado com os dois braços
+        pose.update(props=["guarda_chuva", "cordas"], braco_esq="esq_cima", braco_dir="dir_cima",
+                    pernas="balanca", inclinar=0.5 * math.sin(t * 2 * math.pi * 0.8), olhar=(0, 1))
+    elif nome == "caindo":                       # sem chão: se debate no ar
+        pose.update(olhos="arregalado", pernas="balanca", braco_esq="esq_cima" if alterna(8) else "esq_baixo",
+                    braco_dir="dir_baixo" if alterna(8) else "dir_cima")
     elif nome == "voando":
         pose.update(olhos="arregalado", pernas="balanca", braco_esq="esq_cima", braco_dir="dir_cima")
     # reações ao resultado de uma ferramenta
@@ -164,7 +180,10 @@ def quadro(ctx):
     elif nome == "leque":
         pose.update(props=["leque"], braco_esq="esq_cima" if alterna(5) else "esq_relogio",
                     olhos="fechado" if t % 3 < 1.8 else "aberto")
-    if ctx.olhar_mouse and nome in ("respirando", "olhar", "acenando", "carinho") and pose["olhos"] == "aberto":
+    if pose["sentado"]:                          # o corpo desce um quadradinho e os pés balançam na beirada
+        pose.update(dy=1, pernas="sentado")
+    if (ctx.olhar_mouse and nome in ("respirando", "olhar", "acenando", "carinho", "sentado")
+            and pose["olhos"] == "aberto"):
         pose["olhar"] = ctx.olhar_mouse
     return pose
 
@@ -188,8 +207,66 @@ def tamanho(px):
     return COLUNAS * px, (LINHAS + FOLGA) * px
 
 
-def desenhar(p, x0, y0, px, pose):
-    """Pinta o mascote com o canto superior esquerdo da área (com folga) em (x0, y0)."""
+MINI_ESPACO = 12                                 # px entre um mini claudinho e o outro
+CLONES = 2                                       # quantos aparecem na cena de subagente
+
+
+def caixa_do_mini(x0, y0, px, direita):
+    """(x, y, largura, altura) de um mini com a borda direita em `direita` e os pés no chão do grande."""
+    mw, mh = tamanho(max(2, px // 2))
+    return direita - mw, y0 + (FOLGA + LINHAS) * px - mh, mw, mh
+
+
+def caixas_dos_clones(x0, y0, px):
+    """Os clones da cena de subagente: as duas primeiras vagas da fila à esquerda do mascote."""
+    passo = tamanho(max(2, px // 2))[0] + MINI_ESPACO
+    return [caixa_do_mini(x0, y0, px, x0 - 4 - i * passo) for i in range(CLONES)]
+
+
+def caixas_das_sessoes(x0, y0, px, n, com_clones):
+    """Vagas dos minis das outras sessões: depois dos clones ou, sem eles, deixando espaço aos acessórios."""
+    passo = tamanho(max(2, px // 2))[0] + MINI_ESPACO
+    primeira = x0 - 4 - CLONES * passo if com_clones else x0 - 11 * px - 4
+    return [caixa_do_mini(x0, y0, px, primeira - i * passo) for i in range(n)]
+
+
+def caixa_pintada(pose, x0, y0, px, largura, altura):
+    """Retângulo com tudo que `desenhar` pinta para a pose (corpo, acessórios e textos); vazio se nada.
+
+    A análise de espaço vazio usa isto para não tratar a própria lupa ou vassoura como conteúdo da tela.
+    """
+    imagem = QImage(largura, altura, QImage.Format_ARGB32)
+    imagem.fill(Qt.transparent)
+    p = QPainter(imagem)
+    desenhar(p, x0, y0, px, pose)
+    p.end()
+    bits, passo = bytes(imagem.constBits()), imagem.bytesPerLine()
+    esq, topo, direita, base = largura, altura, 0, 0
+    for y in range(altura):
+        alfa = bits[y * passo + 3:(y + 1) * passo:4]                    # ARGB32: o alfa é o 4º byte
+        resto = alfa.lstrip(b"\0")
+        if resto:
+            esq, direita = min(esq, largura - len(resto)), max(direita, len(alfa.rstrip(b"\0")))
+            topo, base = min(topo, y), y + 1
+    return QRectF(esq, topo, direita - esq, base - topo) if base else QRectF()
+
+
+def _clones(p, x0, y0, px, t):
+    """Cena de subagente: claudinhos iguais ao grande digitando à esquerda (os que cabem na janela)."""
+    for i, (x, y, _w, _h) in enumerate(caixas_dos_clones(x0, y0, px)):
+        if x < 0:
+            continue
+        ctx = cenas.Contexto("trabalhando", t + i * 0.37, t - 1, recursos={"extras": False, "ferramentas": False})
+        desenhar(p, x, y, max(2, px // 2), quadro(ctx), com_clones=False)
+
+
+def desenhar(p, x0, y0, px, pose, com_clones=True):
+    """Pinta o mascote com o canto superior esquerdo da área (com folga) em (x0, y0).
+
+    Mini claudinho é pintado com com_clones=False: nunca há mini dentro de mini.
+    """
+    if com_clones and "clones" in pose["props"]:
+        _clones(p, x0, y0, px, pose["t"])
     p.setRenderHint(p.RenderHint.Antialiasing, False)
     p.setPen(Qt.NoPen)
     t = pose["t"]
@@ -236,17 +313,40 @@ def desenhar(p, x0, y0, px, pose):
 
 # ---------------- partes do corpo ----------------
 
+def linhas_da_perna(dy, levantado=0):
+    """Linhas ocupadas por uma perna (contadas do chão parado), sempre ligadas ao corpo.
+
+    Corpo até 1 quadradinho acima: a perna estica e o pé fica no chão. Mais alto que isso: o pé sai do
+    chão junto. `levantado` é o pé erguido do passo (-1).
+    """
+    topo = 7 + min(0.0, dy)
+    pe = max(topo, 8 + min(0.0, dy + 1) + levantado)
+    linhas = [pe]
+    while linhas[-1] - topo > 1:
+        linhas.append(linhas[-1] - 1)
+    if linhas[-1] > topo:
+        linhas.append(topo)
+    return linhas
+
+
 def _pernas(pixel, pose, t, chao):
-    for i, col in enumerate(PERNAS):             # pernas ficam no chão, mesmo no pulo
+    for i, col in enumerate(PERNAS):
+        if pose["pernas"] == "sentado":          # só o pé (a linha 7 fica atrás do corpo), balançando
+            dx = 0.5 if (int(t * 2.4) + i) % 2 == 0 else -0.5
+            pixel(col + dx, 8, LARANJA, base=chao)
+            continue
         dx = lin_extra = 0
         if pose["pernas"] == "balanca":
             dx = (0.5 if int(t * 7) % 2 == 0 else -0.5) * (1 if i % 2 else -1)
         elif pose["pernas"] == "anda" and (i % 2 == int(t * 6) % 2):
             lin_extra = -1
+            dx = 0.5 * pose["direcao"]           # o pé levantado vai à frente
+        elif pose["pernas"] == "freia" and col == (PERNAS[-1] if pose["direcao"] > 0 else PERNAS[0]):
+            dx = 0.5 * pose["direcao"]
         elif pose["pe_batendo"] and col == 10:
             lin_extra = -1
-        pixel(col + dx, 7, LARANJA, base=chao)
-        pixel(col + dx, 8 + lin_extra, LARANJA, base=chao)
+        for lin in linhas_da_perna(pose["dy"], lin_extra):
+            pixel(col + dx, lin, LARANJA, base=chao)
 
 
 def _rosto(corpo, pose):
@@ -487,8 +587,11 @@ def _prancheta(pixel, pose, t):
         pixel(4, 5 + marcados, AMARELO)          # o próximo da lista piscando
 
 
-def _guarda_chuva(pixel, t):
-    """Chuva em Rio Branco: guarda-chuva listrado em cima da cabeça e pingos em volta."""
+def _guarda_chuva(pixel, t, cordas=False):
+    """Chuva em Rio Branco: guarda-chuva listrado em cima da cabeça e pingos em volta.
+
+    Com `cordas` é o paraquedas: sem pingos e com uma cordinha em cada ponta, até as mãos.
+    """
     for col in range(0, 14):
         pixel(col, -3, VERMELHO if (col // 2) % 2 else BRANCO)
     for col in range(1, 13):
@@ -498,6 +601,11 @@ def _guarda_chuva(pixel, t):
     pixel(6.5, -6, CINZA)
     pixel(6.5, -2, MADEIRA)
     pixel(6.5, -1, MADEIRA)
+    if cordas:
+        for col in (0, 13):
+            for lin in (-2, -1, 0):
+                pixel(col, lin, CINZA_CLARO)
+        return
     for i, col in enumerate((-3, -1.5, -5, -6.5)):
         queda = (t * 1.3 + i * 0.29) % 1.0
         pixel(col, -6 + queda * 14, CHUVA)
@@ -519,16 +627,6 @@ def _cachimbo(pixel, corpo, t):
 # ---------------- acessórios ----------------
 
 def _props_atras(pixel, pose, t):
-    if "clones" in pose["props"]:
-        for i, base_col in enumerate((-9, -5)):  # dois mini claudinhos digitando à esquerda
-            pulo = -0.5 if int(t * 4 + i) % 2 == 0 else 0
-            for lin in range(0, 4):
-                for col in range(0, 4):
-                    pixel(base_col + col * 0.75, 4 + lin * 0.75 + pulo, LARANJA)
-            pixel(base_col + 0.75, 5 + pulo, ESCURO)
-            pixel(base_col + 2.25, 5 + pulo, ESCURO)
-            for col in (0.4, 2.6):
-                pixel(base_col + col, 7, LARANJA)
     if "globo" in pose["props"]:
         giro = int(t * 3) % 4
         anel = ((-3, 1), (-2, 1), (-4, 2), (-1, 2), (-4, 3), (-1, 3), (-3, 4), (-2, 4))
@@ -601,7 +699,7 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
             pixel(col, lin, AGUA)
         pixel(-1, 4, LARANJA)                    # a mão segurando
     if "guarda_chuva" in props:
-        _guarda_chuva(pixel, t)
+        _guarda_chuva(pixel, t, cordas="cordas" in props)
     if "leque" in props:                         # calor: abana com a mão esquerda
         sobe = -1 if int(t * 5) % 2 == 0 else 0
         hy = 1 if pose["braco_esq"] == "esq_cima" else 2

@@ -17,24 +17,30 @@ def tocar(caminho):
         winsound.PlaySound(str(caminho), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
 
 
+def _exe_da_janela(hwnd):
+    """Nome do executável dono da janela (minúsculo), ou "" se não der para saber."""
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    processo = kernel32.OpenProcess(0x1000, False, pid.value)    # PROCESS_QUERY_LIMITED_INFORMATION
+    if not processo:
+        return ""
+    nome, n = ctypes.create_unicode_buffer(260), wintypes.DWORD(260)
+    kernel32.QueryFullProcessImageNameW(processo, 0, nome, ctypes.byref(n))
+    kernel32.CloseHandle(processo)
+    return Path(nome.value).name.lower()
+
+
 def janelas_vscode():
     """Janelas visíveis do VS Code, da mais recente para a mais antiga: [(hwnd, título)]."""
-    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    user32 = ctypes.windll.user32
     achadas = []
 
     def cada(hwnd, _):
         tamanho = user32.GetWindowTextLengthW(hwnd)
         if not user32.IsWindowVisible(hwnd) or not tamanho:
             return True
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        processo = kernel32.OpenProcess(0x1000, False, pid.value)    # PROCESS_QUERY_LIMITED_INFORMATION
-        if not processo:
-            return True
-        nome, n = ctypes.create_unicode_buffer(260), wintypes.DWORD(260)
-        kernel32.QueryFullProcessImageNameW(processo, 0, nome, ctypes.byref(n))
-        kernel32.CloseHandle(processo)
-        if nome.value.lower().endswith("\\code.exe"):
+        if _exe_da_janela(hwnd) == "code.exe":
             titulo = ctypes.create_unicode_buffer(tamanho + 1)
             user32.GetWindowTextW(hwnd, titulo, tamanho + 1)
             achadas.append((hwnd, titulo.value))
@@ -196,6 +202,81 @@ def tela_cheia():
         return False
     m = info.rcMonitor
     return janela.left <= m.left and janela.top <= m.top and janela.right >= m.right and janela.bottom >= m.bottom
+
+
+# ---------------- onde estão as janelas ----------------
+
+def _retangulo_util(hwnd):
+    """(esq, topo, dir, base) em pixels físicos se a janela é de um programa à vista; senão None."""
+    user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+    if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+        return None
+    if user32.GetWindowLongW(hwnd, -20) & (0x80 | 0x20):         # GWL_EXSTYLE: ferramenta ou atravessável
+        return None
+    oculta = wintypes.DWORD()                                    # DWMWA_CLOAKED: outra área de trabalho etc.
+    dwm.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(oculta), ctypes.sizeof(oculta))
+    if oculta.value:
+        return None
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if pid.value == ctypes.windll.kernel32.GetCurrentProcessId():
+        return None
+    classe = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, classe, 256)
+    if classe.value in CLASSES_DO_SHELL:
+        return None
+    r = wintypes.RECT()                                          # moldura visível, sem a sombra
+    if dwm.DwmGetWindowAttribute(wintypes.HWND(hwnd), 9, ctypes.byref(r), ctypes.sizeof(r)):
+        if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+            return None
+    return r.left, r.top, r.right, r.bottom
+
+
+def janela_no_ponto(x, y):
+    """(exe, retângulo) da janela de programa mais à frente que cobre o ponto físico; ("", None) se nenhuma."""
+    achada = ["", None]
+
+    def cada(hwnd, _):
+        r = _retangulo_util(hwnd)
+        if r and r[0] <= x < r[2] and r[1] <= y < r[3]:
+            achada[:] = _exe_da_janela(hwnd), r
+            return False
+        return True
+
+    ctypes.windll.user32.EnumWindows(
+        ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cada), 0)
+    return tuple(achada)
+
+
+def janela_da_frente():
+    """Retângulo físico da janela em uso (None se maximizada, área de trabalho ou o próprio claudinho)."""
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd or user32.IsZoomed(hwnd):
+        return None
+    return _retangulo_util(hwnd)
+
+
+def frente_neutra():
+    """Em primeiro plano está a barra de tarefas ou uma janela do próprio claudinho (o menu da bandeja
+    deixa uma delas na frente ao fechar): isso não diz que a janela de baixo sumiu."""
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    if pid.value == ctypes.windll.kernel32.GetCurrentProcessId():
+        return True
+    classe = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, classe, 256)
+    return classe.value in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd")
+
+
+def manter_no_topo(hwnd):
+    """Volta para cima da barra de tarefas sem roubar o foco."""
+    ctypes.windll.user32.SetWindowPos(wintypes.HWND(hwnd), wintypes.HWND(-1), 0, 0, 0, 0,
+                                      0x0001 | 0x0002 | 0x0010)  # NOSIZE | NOMOVE | NOACTIVATE
 
 
 # ---------------- iniciar com o Windows ----------------

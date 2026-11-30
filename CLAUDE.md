@@ -21,6 +21,9 @@ Código em `src/`, utilitários (instalador, prévia, sons) em `scripts/`, image
   conferir.
 - Todo pacote novo ganha uma chave em `app.RECURSOS` (liga e desliga pelo menu).
 - A janela nunca rouba o foco (`WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`).
+- Nada em `app.py`/`movimento.py` fala direto com Windows, tela, relógio ou arquivos do usuário: tudo por
+  `self.mundo` (o sandbox depende disso; `tests/test_mundo.py` cobra). Sandbox:
+  `.\.venv\Scripts\python scripts\sandbox.py`.
 - `scripts/instalar_hooks.py` só acrescenta ou remove as entradas que apontam para o `hook.py` do
   claudinho; os hooks do Claude Notifier (`~/.claude/hooks/claude-notifier-*.ps1`) ficam intactos.
 - Caminho usado de fora (`src/hook.py` no settings.json, `src/app.py` no início com o Windows,

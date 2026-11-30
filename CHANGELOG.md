@@ -4,6 +4,50 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Adicionado (sandbox)
+- `scripts/sandbox.py`: o mascote de verdade numa tela de mentira, com hitboxes ligáveis, estados, cenas,
+  sessões, onde ficar e recursos forçados, janelas e textos de mentira, pausa, quadro a quadro e câmera
+  lenta. `--foto` salva uma imagem sem abrir janela. Não lê nem grava nada do usuário.
+- Interno: tela, janelas, cursor, ociosidade, foto, relógio e efeitos passam por `src/mundo.py`.
+
+### Adicionado (movimento)
+- **Movimento** (chave `movimento`): agacha antes de pular e tem pouso próprio; poeira ao pousar e ao
+  correr; quem começa a correr vai até o fim e derrapa nos últimos 30 px.
+- **Sentar:** depois de 40 s parado senta na beirada, balançando os pés, e faz os gestos sentado.
+- **Paraquedas:** em descida de mais de 120 px abre o guarda-chuva e desce devagar.
+- **Perder o chão:** em cima da janela ativa, se ela some (fechada, minimizada ou outra maximizada na
+  frente) ele leva um susto e cai. Menu aberto não derruba; a posição salva não muda. Enquanto a barra
+  de tarefas estiver em primeiro plano ele espera no lugar, mesmo que a janela já tenha sumido.
+- **Mini claudinhos:** iguais ao grande (corpo, pernas, olhos e cena), em fila à esquerda; os subagentes
+  viram dois deles digitando. Menu **Mini claudinhos** (config `mini_onde`): esconder no espaço vazio e na
+  barra (padrão) ou mostrar em todos os lugares.
+- **Prévia:** `scripts/tiras.py` gera quadros em sequência das animações com tempo.
+- Interno: o movimento saiu do `app.py` para `src/movimento.py`.
+
+### Adicionado (sair da frente)
+- **Procurar espaço vazio** (`onde: vazio`): analisa a faixa de baixo da tela, ignorando os próprios
+  pixels, e se muda quando o lugar fica ocupado; sem vazio, vai para a barra de tarefas. A imagem não é
+  salva nem enviada.
+- **Onde ficar** (menu, config `onde`): em cima do rodapé do programa (padrão), dentro da barra de
+  tarefas (menor, balões lado a lado), em cima da janela ativa (só janela não maximizada com espaço
+  acima) ou onde você soltar (como antes). Altura de cada rodapé ajustável em `rodapes`.
+- **Balões recolhidos** (chave `compacto`): só pasta e tempo ou estado; com o mouse em cima o balão abre
+  com título, comando ou resumo, tarefas e contexto.
+
+### Corrigido (espaço vazio)
+- Ficava subindo e descendo (visto no Spotify): a lupa, a vassoura, os clones e outros acessórios eram
+  vistos na foto como conteúdo da tela. Agora tudo que ele está desenhando é ignorado.
+- Ia e voltava a cada 13 s: um lugar aceito de longe era recusado na chegada, porque o corpo tapava
+  quase tudo e uma pontinha de texto na beirada pesava demais. Agora a medida é sobre a área inteira.
+
+### Corrigido (pulos)
+- As pernas não se separam mais do corpo nos pulos: esticam e, no pulo alto, saem do chão junto.
+
+### Alterado (sair da frente)
+- **Animações:** ao mudar de lugar ele anda (corre se for longe) e pula quando muda de altura, em vez de
+  deslizar. Não foge enquanto os fogos estão no ar.
+- Por padrão ele agora sobe para não cobrir a barra de baixo do programa; antes ficava sobre ela.
+
 ### Implantação
 - `config.json` deixou de ser versionado (agora no `.gitignore`); o arquivo desta máquina continua onde
   está. O repositório traz `config.example.json`. Outras máquinas: rodar `scripts\instalar.ps1`.

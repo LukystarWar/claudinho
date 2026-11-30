@@ -18,13 +18,25 @@ T = 1000.0      # instante base; cada cena escolhe t e desde para cair onde quer
 C = Contexto
 
 
-def gesto(nome, hora=15, **extra):
-    """Os gestos ociosos são sorteados por janela de 9 s: procura uma janela que sorteie este."""
+def gesto(nome, hora=15, recuo=0, **extra):
+    """Os gestos ociosos são sorteados por janela de 9 s: procura uma janela que sorteie este.
+
+    recuo: há quantos segundos, além disso, ele está parado (para já estar sentado).
+    """
     for k in range(200, 2000):
-        ctx = C(t=9 * k + 0.5, desde=9 * k, hora=hora, **extra)
+        ctx = C(t=9 * k + 0.5, desde=9 * k - recuo, hora=hora, **extra)
         if cenas.cena(ctx) == nome:
             return ctx
     raise ValueError(nome)
+
+
+def sentado():
+    """Um instante de recheio (fora dos gestos) com ele já sentado."""
+    for t in range(1800, 3000):
+        ctx = C(t=t + 0.5, desde=t - 60, pode_sentar=True)
+        if cenas.cena(ctx) == "sentado":
+            return ctx
+    raise ValueError("sentado")
 
 
 def reacao(tipo, dt=0.5):
@@ -46,7 +58,7 @@ CENAS = [
     ("carinho", C(t=T, desde=T, interacao="carinho")), ("arrastado", C(t=T, desde=T, interacao="arrastando")),
     ("susto", C(t=T + 0.1, desde=T, interacao="cutucou", interacao_desde=T)), ("dançando", C(t=T + 0.5, desde=T, interacao="danca", interacao_desde=T)),
     ("touca (noite)", C(t=T + 4, desde=T, hora=23)), ("gorro (dezembro)", C("trabalhando", T + 2.06, T, mes=12)),
-    ("andando", C(t=T, desde=T, andando=True)), ("confete", C("pronto", T + 5, T)),
+    ("andando", C(t=T, desde=T, andando=True, direcao=-1)), ("confete", C("pronto", T + 5, T)),
     ("detetive (ocioso)", gesto("detetive")), ("detetive (pausa)", C("trabalhando", 5.6 * 200 + 4.8, 0, ferramenta="Read", ferramenta_ts=5.6 * 200 + 4.5)),
     ("teste passou", reacao("teste_ok", 0.2)), ("teste falhou", reacao("teste_falhou")),
     ("erro na ferramenta", reacao("erro", 1.5)), ("commit (carimbo)", reacao("commit", 0.1)),
@@ -57,6 +69,14 @@ CENAS = [
     ("aniversário", C(t=T + 4, desde=T, aniversario=True)), ("festa junina", C(t=T + 4, desde=T, mes=6)),
     ("sexta à tarde", C(t=T + 4, desde=T, dia_semana=4, hora=16)), ("não perturbe", C("trabalhando", T + 2.06, T, nao_perturbe=True)),
     ("olhando o mouse", C(t=T + 4, desde=T, olhar_mouse=(1, -1))),
+    ("saltando", C(t=T, desde=T, saltando=True, direcao=1)),
+    ("impulso", C(t=T, saltando=True, impulso=True)),
+    ("pousando", C(t=T + 0.05, desde=T, pouso_ts=T)),
+    ("freando", C(t=T, freando=True, andando=True, direcao=1)),
+    ("paraquedas", C(t=T, paraquedas=True)),
+    ("caindo", C(t=T, caindo=True)),
+    ("sentado", sentado()),
+    ("sentado tomando café", gesto("cafe", hora=8, recuo=60, pode_sentar=True)),
 ]
 
 COLUNAS = 6
@@ -65,7 +85,7 @@ COLUNAS = 6
 def main(px=7):
     QGuiApplication(sys.argv)
     w, h = desenho.tamanho(px)
-    margem = 11 * px                              # acessórios saem pela esquerda
+    margem = 15 * px                              # acessórios e clones saem pela esquerda
     celula_w, celula_h = w + margem + 20, h + 26
     linhas = (len(CENAS) + COLUNAS - 1) // COLUNAS
     img = QImage(celula_w * COLUNAS, celula_h * linhas, QImage.Format_ARGB32)

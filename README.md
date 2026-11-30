@@ -18,7 +18,11 @@ Documentação: [arquitetura](docs/ARQUITETURA.md) · [mapa de animações](docs
 
 Extras: acena "oi" quando uma sessão abre, varre durante o `/compact`, sua em tarefa longa, faz malabares
 com 3 sessões ou mais, touca à noite e gorro em dezembro. Cada outra sessão trabalhando ganha um mini
-claudinho ao lado.
+claudinho ao lado (até 3), igual ao grande; os subagentes aparecem como dois deles digitando.
+
+Ele se mexe como um bicho: agacha antes de pular, levanta poeira ao pousar e ao correr, derrapa no fim da
+corrida, senta na beirada depois de 40 s parado, abre o guarda-chuva de paraquedas em descida alta e, em
+cima de uma janela que some, leva um susto e cai.
 
 Reage ao que o Claude faz: comemora teste que passou, fica x_x com teste que falhou, faz cara de dor
 quando uma ferramenta falha, bate um carimbo no `git commit` e solta um foguete no `git push`. No modo
@@ -30,9 +34,23 @@ quando chove em Rio Branco e se abana no calor (Open-Meteo), usa chapéu de fest
 (`aniversario` no config), chapéu de palha em junho e óculos escuros na sexta à tarde. Sons próprios
 8-bit (`assets/sons/`, gerados por `scripts/gerar_sons.py`).
 
-**Balões:** cor do estado no fundo inteiro; barrinha na base com quanto da janela de contexto a sessão
-já ocupa (verde, âmbar acima de 70%, vermelha acima de 85%). Mouse em cima do balão vermelho mostra o
-comando que espera aprovação; no verde, o resumo da resposta.
+**Balões:** recolhidos, só com a pasta e o tempo ou estado; cor do estado no fundo inteiro; barrinha na
+base com quanto da janela de contexto a sessão já ocupa (verde, âmbar acima de 70%, vermelha acima de
+85%). Mouse em cima abre o balão: título, tarefas, contexto, o comando que espera aprovação ou o resumo
+da resposta. Quem prefere a linha completa desliga **Balões recolhidos** em Recursos.
+
+## Onde ficar
+
+No menu **Onde ficar** (config `onde`):
+
+- **Procurar espaço vazio:** a cada 1,5 s olha a faixa de baixo da tela; se o lugar dele ficar ocupado por
+  duas leituras, anda até a área lisa mais próxima de onde você o deixou, ou desce para a barra de
+  tarefas se não houver. Não se mexe com o mouse em cima.
+- **Em cima do rodapé do programa** (padrão): não cobre a barra de status. A altura por programa fica em
+  `rodapes` (ex.: `{"code.exe": 28, "padrao": 24}`); aumente se os pés encostarem, por causa do zoom.
+- **Dentro da barra de tarefas:** encolhe e põe os balões lado a lado. Arraste para um trecho vazio.
+- **Em cima da janela ativa:** senta na borda de janelas não maximizadas; nas outras, volta ao rodapé.
+- **Onde eu soltar:** posição livre.
 
 ## Mouse
 
@@ -50,7 +68,11 @@ comando que espera aprovação; no verde, o resumo da resposta.
 No menu (bandeja ou botão direito) em **Recursos**, ou em `config.json` → `recursos`:
 animação por ferramenta, interação, comemoração, mini claudinhos, ambiente, extras, título e tempo,
 sumir em tela cheia, modo discreto (espia da borda depois de 10 min sem nada), andar pela barra,
-recados do `falar.py`, reações, medidor de contexto, placar e pausa, clima, datas especiais. O menu também
+recados do `falar.py`, reações, medidor de contexto, placar e pausa, clima, datas especiais, balões
+recolhidos, movimento (poeira, freada, sentar, paraquedas, queda).
+
+No menu **Mini claudinhos** (config `mini_onde`), escolha entre escondê-los no espaço vazio e na barra
+(padrão) ou mostrar em todos os lugares; na barra os balões passam para a esquerda deles. O menu também
 tem **Não perturbe** (30 min, 1 h ou até desligar: só os balões vermelhos aparecem e tocam, e ele põe
 fones de ouvido), **Últimas tarefas** (as 10 últimas, clicar abre o VS Code), **Placar de hoje**,
 **Iniciar com o Windows** e **Silenciar**.
@@ -97,9 +119,12 @@ Código em `src/`, utilitários em `scripts/`, imagens e sons em `assets/`.
 | `hook.py` | grava o estado de cada sessão |
 | `sessoes.py` | lê sessões e recados, título, frases, Telegram agrupado (puro) |
 | `cenas.py` | escolhe a cena pelo contexto (puro) |
-| `desenho.py`, `efeitos.py` | pintam o mascote, acessórios, confete e fogos |
-| `app.py` | janela, mouse, andar, discreto, tela cheia, menu e bandeja |
+| `desenho.py`, `efeitos.py` | pintam o mascote, acessórios, minis, confete, fogos e poeira |
+| `app.py` | janela, mouse, discreto, tela cheia, menu e bandeja |
+| `movimento.py` | ir até o chão, passeio, arremesso, poeira e tombo |
 | `avisos.py` | som, VS Code, Telegram, ociosidade, tela cheia, início com o Windows |
+| `mundo.py` | porta única do app para tela, relógio, arquivos e efeitos |
+| `scripts/sandbox.py` | janela de testes com tela de mentira e hitboxes |
 | `scripts/instalar_hooks.py` | acrescenta ou remove os hooks no `~/.claude/settings.json` |
 | `scripts/previa.py`, `scripts/gerar_sons.py` | folha com todas as cenas, sons 8-bit |
 
@@ -152,9 +177,24 @@ vale ajustar: `latitude` e `longitude` (clima; o padrão é Rio Branco), `aniver
 .\.venv\Scripts\python scripts\previa.py            # folha com todas as cenas
 ```
 
+### Sandbox
+
+Para testar sem mexer no que é seu: o mascote de verdade numa tela de mentira, com hitboxes ligáveis,
+estados e cenas forçados, janelas e textos que dá para arrastar, tempo pausável e em câmera lenta.
+
+```powershell
+.\.venv\Scripts\python scripts\sandbox.py
+.\.venv\Scripts\python scripts\sandbox.py --foto [ARQUIVO] [--cena dormindo] [--segundos 8]
+```
+
+Pode rodar junto com o claudinho aberto. Não lê o `config.json` nem grava nada seu: som, Telegram, VS Code e
+atalho só aparecem na lista de eventos. O `--foto` não abre janela; salva a imagem em
+`%TEMP%\claudinho-sandbox\` (ou no arquivo indicado).
+
 ## Privacidade
 
-Tudo roda na sua máquina. O claudinho lê o estado das sessões gravado pelos hooks, o título da conversa e o
+Tudo roda na sua máquina. Com **Procurar espaço vazio** ligado, ele fotografa a faixa de baixo da tela
+só para achar área sem conteúdo: a imagem fica na memória, não é salva nem enviada. O claudinho lê o estado das sessões gravado pelos hooks, o título da conversa e o
 resumo da resposta (do transcript local do Claude Code). Nada sai do computador, a não ser que você ligue o
 Telegram (`telegram_script`) ou o clima (consulta o Open-Meteo com a latitude e a longitude do config).
 

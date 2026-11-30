@@ -1,5 +1,5 @@
 {
-  "_ajuda": "som_*: .wav de cada aviso (vazio = o 8-bit da pasta sons). telegram: ligue e aponte telegram_script para um script que aceite `python script texto \"mensagem\"`; só avisa se você estiver longe do teclado há ausente_minutos, no máximo uma mensagem a cada telegram_intervalo_minutos (agrupando). recursos: liga e desliga cada pacote (também pelo menu Recursos). tamanho_pixel: tamanho do mascote. atalho: vai para a sessão que precisa de você (ex.: ctrl+alt+c). fim_expediente: hora do placar do dia. pausa_minutos: uso contínuo até sugerir pausa. aniversario: dd/mm. latitude/longitude: clima (padrão Rio Branco). contexto_limite: tokens da janela de contexto (0 = automático: 1 milhão, Haiku 200 mil).",
+  "_ajuda": "som_*: .wav de cada aviso (vazio = o 8-bit da pasta sons). telegram: ligue e aponte telegram_script para um script que aceite `python script texto \"mensagem\"`; só avisa se você estiver longe do teclado há ausente_minutos, no máximo uma mensagem a cada telegram_intervalo_minutos (agrupando). recursos: liga e desliga cada pacote (também pelo menu Recursos). tamanho_pixel: tamanho do mascote. atalho: vai para a sessão que precisa de você (ex.: ctrl+alt+c). fim_expediente: hora do placar do dia. pausa_minutos: uso contínuo até sugerir pausa. aniversario: dd/mm. latitude/longitude: clima (padrão Rio Branco). contexto_limite: tokens da janela de contexto (0 = automático: 1 milhão, Haiku 200 mil). onde: vazio (procura área sem conteúdo), rodape, dentro (da barra de tarefas), topo (da janela) ou livre, também no menu Onde ficar. rodapes: altura do rodapé por programa, ex.: code.exe 28. mini_onde: padrao (esconde os mini claudinhos no espaço vazio e na barra) ou sempre, também no menu Mini claudinhos.",
   "som": true,
   "som_pronto": "",
   "som_atencao": "",
@@ -16,6 +16,9 @@
   "latitude": -9.97,
   "longitude": -67.81,
   "contexto_limite": 0,
+  "onde": "rodape",
+  "rodapes": {},
+  "mini_onde": "padrao",
   "recursos": {
     "ferramentas": true,
     "interacao": true,
@@ -32,6 +35,8 @@
     "contexto": true,
     "produtividade": true,
     "clima": true,
-    "datas": true
+    "datas": true,
+    "compacto": true,
+    "movimento": true
   }
 }

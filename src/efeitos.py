@@ -1,4 +1,4 @@
-"""Confete e fogos de artifício. Partículas calculadas só a partir do instante de início (sem estado)."""
+"""Confete, fogos e poeira. Tudo calculado só a partir do instante de início (sem estado)."""
 
 import math
 import random
@@ -9,6 +9,41 @@ from PySide6.QtGui import QColor
 CORES = ("#D97757", "#7FD18B", "#E8B86D", "#6FA8DC", "#E86A8F", "#F5F4EF")
 DURACAO_CONFETE = 2.0
 DURACAO_FOGOS = 2.6
+POEIRA_DURA = {"pouso": 0.45, "pouso_forte": 0.6, "corrida": 0.3, "freada": 0.3}
+COR_POEIRA = "#8A8780"
+
+
+def poeira_viva(nuvens, t):
+    """Alguma nuvem (início, x de tela, y de tela, tipo, direção) ainda está no ar."""
+    return any(0 <= t - inicio < POEIRA_DURA[tipo] for inicio, _x, _y, tipo, _d in nuvens)
+
+
+def _bolinhas(tipo, direcao):
+    """[(quanto anda para o lado, em quadradinhos, ao fim da vida; tamanho inicial)] de uma nuvem."""
+    if tipo == "pouso":                     # do meio dos pés (coluna 6,5) até as colunas -3 e 13,5
+        return ((-9.5, 1.0), (7.0, 1.0))
+    if tipo == "pouso_forte":               # três para cada lado, até -5 e 13,5
+        return ((-11.5, 1.0), (-8.0, 0.75), (-4.5, 0.5), (7.0, 1.0), (5.0, 0.75), (3.0, 0.5))
+    if tipo == "corrida":                   # fica para trás
+        return ((-1.5 * direcao, 1.0),)
+    return ((1.5 * direcao, 1.0), (0.75 * direcao, 0.5))      # freada: empurrada para a frente
+
+
+def poeira(p, origem_x, origem_y, px, nuvens, t):
+    """Pinta as nuvens. (origem_x, origem_y) é o canto da janela na tela: a poeira fica onde nasceu."""
+    p.setPen(Qt.NoPen)
+    for inicio, x_tela, y_tela, tipo, direcao in nuvens:
+        vida = (t - inicio) / POEIRA_DURA[tipo]
+        if not 0 <= vida < 1:
+            continue
+        cor = QColor(COR_POEIRA)
+        cor.setAlpha(int(200 * (1 - vida)))
+        p.setBrush(cor)
+        for anda, tamanho in _bolinhas(tipo, direcao):
+            lado = min(2.0, tamanho + vida) * px
+            x = x_tela - origem_x + anda * vida * px
+            y = y_tela - origem_y - vida * px                    # sobe um quadradinho
+            p.drawRect(QRectF(x - lado / 2, y - lado, lado, lado))
 
 
 def ativo(inicio, t, fogos):

@@ -139,3 +139,14 @@ def test_le_campos_novos_da_sessao(tmp_path):
         "modo": "plan", "detalhe": "git push", "tarefas": [2, 5]}), encoding="utf-8")
     s = sessoes.ler_sessoes(tmp_path, agora=110.0)[0]
     assert (s.reacao, s.reacao_ts, s.modo, s.detalhe, s.tarefas) == ("commit", 99.0, "plan", "git push", (2, 5))
+
+
+def test_balao_recolhido():
+    s = sessoes.Sessao("x", "trabalhando", "", "code", "Bash", 1.0, inicio=10.0)
+    assert sessoes.partes_compactas(s, "Conferência de razão", agora=250.0) == ("code", "4 min")
+    repetido = sessoes.partes_compactas(s, "Conferência de razão", agora=250.0, repetido=True)
+    assert repetido[0] == "code · Conferência d…"
+    permissao = sessoes.Sessao("x", "atencao", "", "code", "Bash", 1.0)
+    assert sessoes.partes_compactas(permissao) == ("code", "permissão")
+    assert sessoes.detalhes(permissao, "Título")[:2] == ["Título", "permissão: Bash"]
+    assert sessoes.detalhes(s, uso=(50000, 0.25))[-1] == "contexto: 50 mil tokens (25%)"

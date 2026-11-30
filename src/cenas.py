@@ -20,6 +20,11 @@ REACAO_POR = 5                 # teste, commit, push, erro
 GESTO_A_CADA, GESTO_POR = 9, 3   # a cada 9 s, às vezes um gesto de 3 s
 GESTO_LONGO = {"detetive": 7, "guarda_chuva": 6, "leque": 6}   # os que precisam de mais tempo
 DURACAO_INTERACAO = {"soltou": 0.6, "cutucou": 0.8, "danca": 3.0}
+IMPULSO_DURA = 0.12            # agacha antes de pular
+POUSO_POR = 0.6                # amassa e quica ao pousar
+SENTAR_DEPOIS = 40             # segundos ocioso até sentar na beirada
+SENTA_EM = {"sentado", "respirando", "olhar", "relogio", "espreguicar", "bocejar", "cafe", "detetive",
+            "guarda_chuva", "leque", "dormindo", "mole"}     # o que dá para fazer sentado
 
 FERRAMENTAS = {
     "Bash": "terminal", "PowerShell": "terminal",
@@ -54,6 +59,8 @@ class Contexto:
     interacao: str = ""              # carinho, arrastando, voando, soltou, cutucou, danca
     interacao_desde: float = 0.0
     andando: bool = False
+    direcao: int = 0                 # para onde anda: -1 esquerda, 1 direita
+    saltando: bool = False           # pulando para outra altura
     reacao: str = ""                 # da sessão mais recente (ver CENA_DA_REACAO)
     reacao_ts: float = 0.0
     modo: str = ""                   # permission_mode da sessão mais recente
@@ -64,6 +71,14 @@ class Contexto:
     aniversario: bool = False
     nao_perturbe: bool = False
     olhar_mouse: tuple | None = None  # direção do cursor quando está perto
+    impulso: bool = False            # agachado, prestes a pular
+    pouso_ts: float = 0.0            # quando pousou de um pulo ou voo
+    freando: bool = False            # derrapando no fim de uma corrida
+    freada_ts: float = 0.0           # quando começou a derrapar
+    pode_sentar: bool = False        # o lugar de agora deixa sentar (fora da barra e sem espiar)
+    paraquedas: bool = False         # numa descida alta, de guarda-chuva
+    caindo: bool = False             # a janela de baixo sumiu
+    cena_forcada: str = ""           # só o sandbox usa: mostra esta cena e ignora o resto
     recursos: dict = field(default_factory=dict)
 
     def ligado(self, chave):
@@ -84,6 +99,8 @@ def recente(ts, t, por):
 
 
 def cena(ctx):
+    if ctx.cena_forcada:
+        return ctx.cena_forcada
     t = ctx.t
     if ctx.ligado("interacao") and ctx.interacao:
         dt = t - ctx.interacao_desde
@@ -95,6 +112,16 @@ def cena(ctx):
             return "carinho"
         if dt < DURACAO_INTERACAO.get(ctx.interacao, 0):
             return {"soltou": "quicando", "cutucou": "susto", "danca": "dancando"}[ctx.interacao]
+    if ctx.caindo and ctx.ligado("movimento"):
+        return "caindo"
+    if ctx.paraquedas and ctx.ligado("movimento"):
+        return "paraquedas"
+    if ctx.saltando:
+        return "impulso" if ctx.impulso and ctx.ligado("movimento") else "saltando"
+    if ctx.ligado("movimento") and recente(ctx.pouso_ts, t, POUSO_POR):
+        return "pousando"
+    if ctx.freando and ctx.ligado("movimento"):
+        return "freando"
     if ctx.andando:
         return "andando"
 
@@ -136,7 +163,13 @@ def cena(ctx):
     gesto = random.Random(int(t // GESTO_A_CADA)).choice(gestos(ctx))
     if t % GESTO_A_CADA < GESTO_LONGO.get(gesto, GESTO_POR):
         return gesto
-    return "respirando"
+    return "sentado" if sentado(ctx, "sentado") else "respirando"
+
+
+def sentado(ctx, nome):
+    """Sentar é postura: depois de um tempo parado, a cena (e os gestos) acontecem sentado."""
+    return bool(ctx.ligado("movimento") and ctx.pode_sentar and ctx.estado == "ocioso" and nome in SENTA_EM
+                and ctx.t - ctx.desde >= SENTAR_DEPOIS)
 
 
 def gestos(ctx):
@@ -156,14 +189,14 @@ def gestos(ctx):
 
 
 def enfeites(ctx, nome):
-    """Detalhes por cima da cena: suor, olheiras, chapéu, óculos escuros e fones."""
+    """Detalhes por cima da cena: suor, olheiras, chapéu, óculos escuros, fones e a postura sentada."""
     trabalhando = ctx.estado == "trabalhando" and ctx.ligado("extras")
     datas = ctx.ligado("datas")
     chapeu = None
     if nome == "detetive":
         chapeu = "cacador"
-    elif nome == "guarda_chuva":
-        chapeu = None                            # o guarda-chuva já cobre a cabeça
+    elif nome in ("guarda_chuva", "paraquedas"):
+        chapeu = None                           # o guarda-chuva já cobre a cabeça
     elif datas and ctx.aniversario:
         chapeu = "festa"
     elif ctx.ligado("extras") and ctx.mes == 12:
@@ -178,4 +211,5 @@ def enfeites(ctx, nome):
         "chapeu": chapeu,
         "oculos": datas and ctx.dia_semana == 4 and 14 <= ctx.hora < 22 and nome not in ("dormindo", "detetive"),
         "fones": ctx.nao_perturbe,
+        "sentado": sentado(ctx, nome),
     }

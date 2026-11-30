@@ -12,9 +12,11 @@ script qualquer ──> falar.py ───────────────�
                         ├─ sessoes.py   lê arquivos, título, frases, Telegram agrupado   (puro)
                         ├─ cenas.py     Contexto -> nome da cena + enfeites              (puro)
                         ├─ rotina.py    pausa, bom dia, arremesso, clima, datas, olhar  (puro)
-                        ├─ desenho.py   pose -> pixels (corpo, rosto, acessórios)
-                        ├─ efeitos.py   confete e fogos
-                        └─ avisos.py    som, VS Code, Telegram, ociosidade, tela cheia, registro
+                        ├─ movimento.py como ele se mexe: chão, passeio, voo, tombo (mixin do Mascote)
+                        ├─ desenho.py   pose -> pixels (corpo, rosto, acessórios, mini claudinhos)
+                        ├─ efeitos.py   confete, fogos e poeira
+                        └─ mundo.py     tela, janelas, cursor, relógio, timers, arquivos e efeitos (self.mundo)
+                             └─ avisos.py  som, VS Code, Telegram, ociosidade, tela cheia, registro
 ```
 
 Os produtores (hook e falar) e o app só conversam por arquivo. Assim o hook não depende do app estar
@@ -25,7 +27,7 @@ aberto, e o app pode ser fechado, reaberto ou trocado sem mexer nos hooks.
 | Pasta | O que tem |
 |---|---|
 | `src/` | todos os módulos do app, do hook e do `falar.py` (rodam com `src/` no `sys.path`) |
-| `scripts/` | `instalar_hooks.py`, `previa.py`, `gerar_sons.py`: rodam à mão, não fazem parte do app |
+| `scripts/` | `instalar_hooks.py`, `previa.py`, `tiras.py`, `gerar_sons.py` e o sandbox (`sandbox*.py`): rodam à mão, não fazem parte do app |
 | `assets/` | `previa.png` e `sons/` |
 | `tests/` | pytest; o `pyproject.toml` põe `src/` e `scripts/` no caminho |
 | raiz | `config.json` (lido e gravado pelo app) e `hook.py`, repasse temporário para `src/hook.py` |
@@ -38,7 +40,8 @@ aberto, e o app pode ser fechado, reaberto ou trocado sem mexer nos hooks.
 | Lógica pura | `sessoes.py`, `cenas.py`, `rotina.py` | sem Qt, sem relógio implícito (o `agora` entra como argumento); é onde ficam os testes |
 | Desenho | `desenho.py`, `efeitos.py` | só pintam; não guardam estado; tudo depende do instante `t` |
 | Integração | `avisos.py` | tudo que fala com o Windows (ctypes, winreg, winsound, subprocess) |
-| App | `app.py` | janela, mouse, timers, menu; junta as outras camadas |
+| Mundo | `mundo.py` | única porta do app para tela, janelas, cursor, relógio, timers, threads, arquivos do usuário e efeitos; cada método só repassa. O sandbox troca por `MundoFalso` |
+| App | `app.py`, `movimento.py` | janela, mouse, timers, menu; junta as outras camadas. `movimento.py` é um mixin sem `__init__`: o estado dele nasce no `Mascote.__init__` |
 
 ## Arquivo de sessão (`sessoes/<session_id>.json`)
 
@@ -89,10 +92,27 @@ O app apaga o recado ao expirar, ao ser clicado ou em "Dispensar avisos". Arquiv
 
 - `atualizar()` (vigia + 1 s): relê sessões e recados, toca som para alerta novo, dispara confete,
   "oi", humor geral, Telegram agrupado e tela cheia.
-- `tick()` (80 ms): expira interações, liga o carinho, olhar seguindo o mouse, espiar e andar, repinta.
+- `tick()` (80 ms): expira interações, liga o carinho, olhar seguindo o mouse, espiar e andar, descarta a
+  poeira que acabou e repinta.
+- Movimento (`movimento.py`): `_correr` usa `rotina.passo_corrida` (quem começa a correr derrapa no fim);
+  `self.pulo` é `(início, y de partida, y de chegada, "salto" ou "paraquedas")`, com o início no futuro
+  enquanto agacha ou abre o guarda-chuva. A poeira é `(início, x, y, tipo, direção)` em coordenadas de tela.
+  Sentar é só deslocamento de desenho (`dy` da pose), nunca `self.move`.
+- Tombo: no modo topo, `_ler_chao` espera `rotina.QUEDA_CONFIRMA` leituras sem janela (janela maximizada na
+  frente também conta) e, se o chão novo ficou mais baixo, `_cair` reaproveita o voo do arremesso, sem
+  gravar posição nem mudar a casa.
 - `_rotina()` (dentro do `atualizar`): pausa e bom dia (`rotina.Uso` sobre o tempo sem teclado e mouse),
   placar no `fim_expediente`, aniversário, fim do não perturbe. Clima: thread a cada 30 min.
-- Arremesso: `timer_voo` (16 ms) só roda enquanto voa (`rotina.passo_voo`).
+- Onde ficar: `_ler_chao` (4x por segundo) pergunta a `self.mundo.janela_no_ponto` qual janela está embaixo
+  do mascote e `rotina.altura_rodape`/`rotina.chao` dão o y dos pés; `_acompanhar_chao` sobe suave. O
+  Windows responde em px físicos e o Qt usa lógicos. Fora do modo `livre`, o y salvo não manda.
+- Espaço vazio: `_fotografar` (a cada 1,5 s, na thread da interface) pega a faixa de baixo e a da barra;
+  `_analisar` (outra thread) usa `rotina.tabela_de_detalhe` e `procurar_vazio`; `rotina.Vigia` só muda
+  depois de duas leituras. Os pixels do mascote, dos balões e as caixas inteiras dos minis
+  (`self.caixas_minis`) são ignorados, então o que está exatamente atrás deles não é visto, só o entorno.
+  Acessórios dos minis que saem da caixa deles (copo, carimbo, globo) ficam de fora. Enquanto há poeira,
+  voo ou paraquedas (`_efeito_vivo`), as fotos pausam. Os clones da cena de subagente não entram na pegada.
+- Arremesso e tombo: `timer_voo` (16 ms) só roda enquanto voa (`rotina.passo_voo`).
 - Atalho global: `RegisterHotKey` na janela; o `WM_HOTKEY` chega no `nativeEvent`.
 - `paintEvent`: monta o `Contexto`, pinta mini claudinhos, mascote, efeitos e balões, e guarda as
   áreas clicáveis (`self.baloes`, `self.minis`).
@@ -104,6 +124,43 @@ O app apaga o recado ao expirar, ao ser clicado ou em "Dispensar avisos". Arquiv
 `app.PADRAO`. `recursos` tem uma chave bool por pacote (`app.RECURSOS`); o menu grava de volta só essa
 chave, preservando o resto do arquivo. Posição do mascote fica no `QSettings` (registro, HKCU).
 
+## Sandbox
+
+`scripts/sandbox.py` abre uma janela com uma tela de mentira à esquerda e um painel à direita, rodando o
+**mesmo** `app.Mascote`, agora como widget filho da tela de mentira.
+
+```
+scripts/sandbox.py  (montar, main, --foto)
+ ├─ sandbox_mundo.MundoFalso: relógio virtual, timers falsos, AreaDeTrabalho (blocos, barra, frente), TelaFalsa
+ ├─ janela do sandbox
+ │   ├─ recipiente (dentro de um QScrollArea)
+ │   │   ├─ sandbox_tela.TelaWidget  (fundo, blocos, barra; mexe nos blocos com o mouse)
+ │   │   │    └─ app.Mascote (filho; fala só com self.mundo)
+ │   │   └─ sandbox_tela.Camadas     (hitboxes: irmã por cima, transparente ao mouse, fora da foto)
+ │   └─ sandbox_painel.Painel        (controles, legenda, números, eventos)
+ └─ sandbox_sessoes.SessoesFalsas: grava sessões com hook.processar na pasta temporária
+```
+
+- O tempo é virtual: pausar não avança, "avançar um quadro" são 0,08 s. Só as amostras do arrasto usam o
+  tempo real (`agora_do_mouse`), para o arremesso sair igual em câmera lenta.
+- A foto do modo vazio é o `TelaWidget.grab`; as `Camadas` nunca entram.
+- `Repassador`: clique em pixel transparente do mascote vai para a tela de mentira, como no Windows.
+- Limites: um monitor, escala 1,0, e combo aberto no painel conta como menu aberto (pausa foto e topo).
+- O teste do "vai e vem" (`tests/test_sandbox.py`) reproduz só o movimento **horizontal**, com a cena
+  `pensando` e o relógio fixo; a parte vertical do relato não é coberta.
+
+| App real | No sandbox |
+|---|---|
+| `config.json` | config montada de `app.PADRAO` na memória; `salvar_chave` só anota |
+| `QSettings` (registro, posição salva) | arquivo `settings.ini` na pasta temporária |
+| `%LOCALAPPDATA%\claudinho` | pasta temporária `claudinho-sandbox-*`, apagada ao sair |
+| som, Telegram, VS Code, clima, atalho, manter no topo, início com o Windows | uma linha na lista de eventos |
+| bandeja | sem ícone |
+| trava de instância única | não é criada |
+
+Com o app real em modo vazio ou topo, a janela do sandbox é conteúdo comum na tela de verdade: ele pode
+fugir dela ou subir nela. É o comportamento certo.
+
 ## Como estender
 
 **Cena nova:** caso em `cenas.cena` (respeitando a prioridade), pose em `desenho.quadro`, acessório como
@@ -114,6 +171,9 @@ função `_nome` em `desenho.py` se precisar, linha em `previa.py`, linha no
 
 **Pacote novo que o usuário pode desligar:** chave em `app.RECURSOS` (o menu e o `config.json` vêm
 de graça) e `ctx.ligado("chave")` onde a cena é escolhida.
+
+**Acesso novo a tela, Windows, relógio ou arquivo do usuário:** método no `Mundo` (repassando) e no
+`MundoFalso` (valor controlado pelo sandbox), chamado no app por `self.mundo`. `tests/test_mundo.py` cobra.
 
 **Evento novo do hook:** tratar em `hook.processar`, acrescentar em `instalar_hooks.EVENTOS`, rodar
 `C:\Python313\python.exe scripts\instalar_hooks.py` (idempotente, faz backup) e medir o tempo do hook.
@@ -130,7 +190,9 @@ de graça) e `ctx.ligado("chave")` onde a cena é escolhida.
 | `Notification` `permission_prompt` vem sem `tool_name` | ignorada; o `PermissionRequest` já cobre |
 | `SessionStart` com `source=compact` no meio do trabalho | não muda o estado, só encerra a vassoura |
 | Claude entra em subpasta com `cd` | `cwd` é herdado do primeiro evento da sessão |
-| Qt offscreen não carrega fontes | `previa.py` roda com a plataforma normal do Windows |
+| Qt offscreen não carrega fontes | `previa.py` roda com a plataforma normal do Windows; o `--foto` do sandbox aponta `QT_QPA_FONTDIR` para as fontes do Windows |
 | Gestos ociosos são sorteados por janela de 9 s | `previa.gesto()` procura a janela que sorteia a cena |
 | Teste com `\| tail` sai com 0 mesmo falhando | `hook.reacao` olha a saída ("1 failed") antes do código de saída |
+| Com o menu aberto no modo topo não há "janela da frente" e ele cairia | `_ler_chao` não mexe em nada com menu aberto (botão direito ou bandeja), nem enquanto a barra de tarefas ou uma janela do próprio claudinho está na frente (`avisos.frente_neutra`) |
+| Sessão cuja última ferramenta é `Agent` desenharia clones dentro do mini | minis são pintados com `desenhar(..., com_clones=False)` |
 | Comando que falha não chega no `PostToolUse` | evento `PostToolUseFailure` (campos `error`, `is_interrupt`); interrupção pelo usuário não conta como erro |

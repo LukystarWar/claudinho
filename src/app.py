@@ -8,13 +8,12 @@ Cada pacote de animação ou recurso pode ser desligado em Recursos (bandeja ou 
 import json
 import random
 import sys
-import threading
-import time
+import textwrap
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFileSystemWatcher, QLockFile, QPoint, QRectF, QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QFileSystemWatcher, QLockFile, QPoint, QRectF, Qt
+from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
 import avisos
@@ -24,6 +23,8 @@ import efeitos
 import rotina
 import sessoes
 from hook import pasta_dados
+from movimento import ANDAR_A_CADA, Movimento
+from mundo import Mundo
 
 PASTA = Path(__file__).resolve().parent     # src/
 RAIZ = PASTA.parent
@@ -36,6 +37,7 @@ MAX_BALOES = 4
 FUNDO_ESTADO = {"pronto": QColor("#2E8B4F"), "atencao": QColor("#D2442E"), "info": QColor("#3A72B0"),
                 "trabalhando": QColor(52, 51, 48, 225), "oi": QColor("#C8663F")}
 ICONE_ESTADO = {"pronto": "✓", "atencao": "!"}
+URGENCIA = {"atencao": 0, "pronto": 1}
 COR_TEXTO_BALAO = QColor("#FFFFFF")
 COR_TEXTO_APAGADO = QColor(255, 255, 255, 200)
 COR_PONTINHOS = QColor("#E8B86D")
@@ -57,20 +59,28 @@ RECURSOS = {
     "produtividade": "Placar do dia e lembrete de pausa",
     "clima": "Clima (chuva e calor)",
     "datas": "Datas especiais",
+    "compacto": "Balões recolhidos (detalhe no mouse)",
+    "movimento": "Movimento (poeira, freada, sentar, paraquedas, queda)",
 }
 PADRAO = {"som": True, "som_pronto": "", "som_atencao": "", "som_info": "", "telegram": False,
           "telegram_script": "", "ausente_minutos": 15, "telegram_intervalo_minutos": 10, "tamanho_pixel": 6,
           "atalho": "ctrl+alt+c", "fim_expediente": 18, "pausa_minutos": 50, "aniversario": "",
-          "latitude": -9.97, "longitude": -67.81, "contexto_limite": 0}
+          "latitude": -9.97, "longitude": -67.81, "contexto_limite": 0, "onde": "rodape", "rodapes": {},
+          "mini_onde": "padrao"}
+MINI_ONDE = {"padrao": "Esconder no espaço vazio e na barra", "sempre": "Mostrar em todos os lugares"}
 PASTA_SONS = RAIZ / "assets" / "sons"      # som_* vazio no config usa o 8-bit daqui
 ARQUIVO_HISTORICO = "historico.jsonl"
 CLIMA_A_CADA = 30 * 60 * 1000
 CONTEXTO_RELER = 20                        # segundos entre leituras do fim do transcript
 NAO_PERTURBE_SEMPRE = float("inf")
 COR_CONTEXTO = ((0.85, QColor("#E8553D")), (0.7, QColor("#E8B86D")), (0.0, QColor("#7FD18B")))
+FESTA_DURA = 6                             # s sem fotografar durante a comemoração
+VAZIO_PAUSA = 120                          # s sem teclado e mouse: para de fotografar
+VAZIO_A_CADA = 1.5                         # segundos entre fotos da faixa de baixo
+VAZIO_ALCANCE = 500                        # px para cada lado de onde você deixou o mascote
+VAZIO_SUBIDAS = range(0, 97, 8)            # quanto pode ficar acima da barra de tarefas
 DISCRETO_DEPOIS = 600                      # segundos sem nada acontecendo até espiar da borda
 ESPIAR_LINHAS = 5
-ANDAR_DEPOIS, ANDAR_A_CADA, PASSO = 60, 40, 4
 SOM_DO_HUMOR = {"info": "som_info", "pronto": "som_pronto", "atencao": "som_atencao"}
 
 
@@ -93,34 +103,54 @@ def carregar_config():
     return config
 
 
-def salvar_recursos(recursos):
-    """Grava só a chave "recursos" no config.json, preservando o resto do arquivo."""
+def mini_onde(config):
+    """Onde mostrar os mini claudinhos; valor desconhecido no config vale o padrão."""
+    valor = config.get("mini_onde")
+    return valor if valor in MINI_ONDE else "padrao"
+
+
+def salvar_chave(chave, valor):
+    """Grava só uma chave no config.json, preservando o resto do arquivo."""
     try:
         dados = json.loads(ARQUIVO_CONFIG.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         dados = {}
-    dados["recursos"] = dict(recursos)
+    dados[chave] = valor
     ARQUIVO_CONFIG.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-class Mascote(QWidget):
+def mundo_real():
+    """O mundo de verdade do app: o único que grava no config.json."""
+    return Mundo(salvar=salvar_chave)
+
+
+class Mascote(Movimento, QWidget):
     """A janela transparente com o mascote e os balões. Nunca rouba o foco."""
 
-    def __init__(self, config):
+    def __init__(self, config, mundo=None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
                          | Qt.WindowDoesNotAcceptFocus)
+        self.mundo = mundo if mundo is not None else mundo_real()
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setMouseTracking(True)
         self.setFixedSize(LARGURA, ALTURA)
         self.config = config
-        self.px = int(max(3, min(12, config["tamanho_pixel"])))
-        mw, mh = desenho.tamanho(self.px)
-        self.base_mascote = QRectF(LARGURA - mw - 8, ALTURA - mh, mw, mh)
+        self._menu_bandeja = None                         # nasce na bandeja; _ler_chao roda antes dela
+        self.px_config = int(max(3, min(12, config["tamanho_pixel"])))
+        self._aplicar_tamanho(self.px_config)
+        self.modo, self.chao_y, self.janela_topo = "livre", 0, None   # onde ele está de fato agora
+        self.barra_h, self.chao_lido = 0, 0.0
+        self.aberto = None                                # balão recolhido com o mouse em cima
+        self.vigia_vazio = rotina.Vigia()
+        self.subida, self.x_vazio, self.x_barra = 0, None, None
+        self.cena_forcada = ""                            # só o sandbox muda
+        self.diagnostico = {}                             # o que a última foto viu (o sandbox mostra)
+        self.foto_lida, self.analise, self.analisando, self.geracao = 0.0, None, False, 0
         self.fonte = QFont("Segoe UI", 9)
         self.fonte_negrito = QFont("Segoe UI", 9, QFont.Bold)
 
-        dados = pasta_dados()
+        dados = self.mundo.pasta_dados()
         self.pasta, self.pasta_recados = dados / "sessoes", dados / "recados"
         for pasta in (self.pasta, self.pasta_recados):
             pasta.mkdir(parents=True, exist_ok=True)
@@ -128,15 +158,22 @@ class Mascote(QWidget):
         self.recados, self.recados_conhecidos = [], None
         self.telegrafados, self.ultimo_telegram = set(), 0.0
         self.titulos = {}                                 # id -> (título, quando foi lido)
-        self.estado, self.desde = "ocioso", time.time()
+        self.estado, self.desde = "ocioso", self.mundo.agora()
         self.silencio = False
-        self.proxima_piscada, self.piscando_ate = time.time() + random.uniform(3, 6), 0.0
+        self.proxima_piscada, self.piscando_ate = self.mundo.agora() + random.uniform(3, 6), 0.0
         self.baloes, self.minis = [], []                  # áreas clicáveis do último desenho
+        self.caixas_minis = []                            # tudo que os minis ocupam (clones incluídos)
+        self.pose = None                                   # a última pintada: é o que aparece na foto
         self._arrasto, self._moveu, self._inicio = None, False, QPoint()
         self.interacao, self.interacao_desde, self.hover_desde = "", 0.0, None
         self.festa, self.oi = (0.0, False), (0.0, "")
-        self.espiar, self.ultimo_movimento = 0.0, time.time()
-        self.andando, self.alvo_x, self.proximo_passeio = False, 0, time.time() + ANDAR_A_CADA
+        self.espiar, self.ultimo_movimento = 0.0, self.mundo.agora()
+        self.andando, self.alvo_x, self.proximo_passeio = False, 0, self.mundo.agora() + ANDAR_A_CADA
+        self.direcao, self.pulo = 0, None                 # pulo: (início, y de partida, y de chegada, tipo)
+        self.pouso_ts, self.poeiras = 0.0, []
+        self.embalo, self.poeira_ts, self.freada_ts = "", 0.0, 0.0   # corrida: ver rotina.passo_corrida
+        self.perseguir = None                             # x que ele persegue numa brincadeira
+        self.queda, self.queda_desde, self.sem_topo = False, 0.0, 0   # perdeu o chão no modo topo
         self.escondido_tela_cheia = False
         self.arquivo_historico = dados / ARQUIVO_HISTORICO
         self.avisos_app = []                              # balões do próprio app: [(texto, humor, até)]
@@ -151,24 +188,27 @@ class Mascote(QWidget):
         self.atalho_ok = False
         self._aparar_historico()
 
-        self.settings = QSettings("claudinho", "claudinho")
+        self.settings = self.mundo.settings()
         self._posicionar()
         self.casa = self.pos()
         self.vigia = QFileSystemWatcher([str(self.pasta), str(self.pasta_recados)], self)
         self.vigia.directoryChanged.connect(self.atualizar)
         self._timer(1000, self.atualizar)                 # reserva, caso o vigia perca algum evento
         self._timer(80, self.tick)                        # animação (~12 quadros/s, é pixel art)
-        self.timer_voo = QTimer(self)                     # arremesso: só roda enquanto voa
-        self.timer_voo.timeout.connect(self._passo_voo)
+        # arremesso: só roda enquanto voa
+        self.timer_voo = self.mundo.timer(self, 16, self._passo_voo, ligado=False)
         self._timer(CLIMA_A_CADA, self._buscar_clima)
         self._buscar_clima()
+        self._ler_chao(self.mundo.agora())
+        if self.modo != "livre":                          # já abre no lugar, sem subir deslizando
+            self.move(self.x(), self.chao_y - ALTURA)
         self.bandeja = self._criar_bandeja()
         self.atualizar()
 
     def showEvent(self, evento):
         super().showEvent(evento)
         if not self.atalho_ok:                            # o atalho precisa da janela nativa já criada
-            self.atalho_ok = avisos.registrar_atalho(int(self.winId()), self.config["atalho"])
+            self.atalho_ok = self.mundo.registrar_atalho(self, self.config["atalho"])
 
     def nativeEvent(self, tipo, mensagem):
         if tipo == b"windows_generic_MSG" and avisos.eh_atalho(mensagem):
@@ -179,9 +219,7 @@ class Mascote(QWidget):
     # ---------------- estado ----------------
 
     def _timer(self, ms, slot):
-        timer = QTimer(self)
-        timer.timeout.connect(slot)
-        timer.start(ms)
+        self.mundo.timer(self, ms, slot)
 
     def recurso(self, chave):
         return self.config["recursos"].get(chave, True)
@@ -195,7 +233,7 @@ class Mascote(QWidget):
 
     def atualizar(self):
         """Relê sessões e recados, toca som para o que é novo, ajusta o humor, Telegram e tela cheia."""
-        agora = time.time()
+        agora = self.mundo.agora()
         lista = sessoes.ler_sessoes(self.pasta, agora)
         if self.conhecidos is None:                       # ao abrir: o que já estava lá conta como visto
             self.conhecidos = {s.chave for s in lista if s.estado in sessoes.ALERTAS}
@@ -221,7 +259,7 @@ class Mascote(QWidget):
         self._mudar_estado(sessoes.estado_geral(lista, self.vistos))
         if self.estado != "ocioso" or self.recados:
             self.ultimo_movimento = agora
-        ocioso = avisos.ocioso_segundos()
+        ocioso = self.mundo.ocioso_segundos()
         self._rotina(agora, ocioso)
         self._telegram(agora, ocioso)
         self._tela_cheia()
@@ -235,7 +273,7 @@ class Mascote(QWidget):
         if self.nao_perturbe_ate and agora >= self.nao_perturbe_ate:
             self.nao_perturbe_ate = 0.0
         evento = self.uso.passo(agora, ocioso)
-        hoje = datetime.now()
+        hoje = self.mundo.hoje()
         if evento == "voltou" and self.recurso("ambiente"):
             self.voltou_ts = agora
             self._avisar(f"{rotina.saudacao(hoje.hour)}!", "oi", 8)
@@ -258,7 +296,7 @@ class Mascote(QWidget):
 
     def _avisar(self, texto, humor, segundos, som=False):
         """Balão do próprio app (bom dia, pausa, placar). Não perturbe esconde, só atenção passa."""
-        self.avisos_app.append((texto, humor, time.time() + segundos))
+        self.avisos_app.append((texto, humor, self.mundo.agora() + segundos))
         if som and not self.nao_perturbe():
             self._som(SOM_DO_HUMOR.get(humor, "som_info"))
 
@@ -266,7 +304,7 @@ class Mascote(QWidget):
         return rotina.eh_aniversario(self.config["aniversario"], hoje.day, hoje.month)
 
     def _placar(self):
-        inicio = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        inicio = self.mundo.hoje().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         return sessoes.placar(sessoes.ler_historico(self.arquivo_historico), inicio)
 
     def _aparar_historico(self):
@@ -284,22 +322,22 @@ class Mascote(QWidget):
             self.clima = ""
             return
         lat, lon = self.config["latitude"], self.config["longitude"]
-        threading.Thread(target=lambda: setattr(self, "clima", rotina.clima_de(avisos.buscar_clima(lat, lon)) or ""),
-                         daemon=True).start()
+        self.mundo.em_segundo_plano(
+            lambda: setattr(self, "clima", rotina.clima_de(self.mundo.buscar_clima(lat, lon)) or ""))
 
     def nao_perturbe(self):
-        return time.time() < self.nao_perturbe_ate
+        return self.mundo.agora() < self.nao_perturbe_ate
 
     def _ligar_nao_perturbe(self, minutos):
         self.nao_perturbe_ate = 0.0 if minutos == 0 else (
-            NAO_PERTURBE_SEMPRE if minutos is None else time.time() + minutos * 60)
+            NAO_PERTURBE_SEMPRE if minutos is None else self.mundo.agora() + minutos * 60)
         self.update()
 
     def _uso_contexto(self, sessao):
         """(tokens, fração) da sessão, relido do transcript a cada CONTEXTO_RELER segundos."""
         if not self.recurso("contexto") or not sessao.transcript:
             return None
-        agora = time.time()
+        agora = self.mundo.agora()
         guardado = self.contextos.get(sessao.id)
         if guardado and agora - guardado[0] < CONTEXTO_RELER:
             return guardado[1]
@@ -335,17 +373,17 @@ class Mascote(QWidget):
 
     def _som(self, chave):
         if self.config["som"] and not self.silencio:
-            avisos.tocar(self.config.get(chave) or str(PASTA_SONS / f"{chave.removeprefix('som_')}.wav"))
+            self.mundo.tocar(self.config.get(chave) or str(PASTA_SONS / f"{chave.removeprefix('som_')}.wav"))
 
     def _mudar_estado(self, novo):
         if novo != self.estado:
-            self.estado, self.desde = novo, time.time()
+            self.estado, self.desde = novo, self.mundo.agora()
 
     def _titulo(self, sessao):
         """Título da conversa com cache: relê a cada 30 s enquanto vazio, e a cada 5 min depois."""
         if not self.recurso("titulo_tempo") or not sessao.transcript:
             return ""
-        agora = time.time()
+        agora = self.mundo.agora()
         guardado = self.titulos.get(sessao.id)
         if guardado and agora - guardado[1] < (300 if guardado[0] else 30):
             return guardado[0]
@@ -377,12 +415,12 @@ class Mascote(QWidget):
             linhas.append(self._frase(item, agora))
             if item.estado == "pronto" and item.resumo:
                 linhas.append(f"    {item.resumo[:150]}")
-        if avisos.telegram(self.config["telegram_script"], "🤖 claudinho\n" + "\n".join(linhas)):
+        if self.mundo.telegram(self.config["telegram_script"], "🤖 claudinho\n" + "\n".join(linhas)):
             self.telegrafados |= {i.chave for i in enviar}
             self.ultimo_telegram = agora
 
     def _tela_cheia(self):
-        cheia = self.recurso("tela_cheia") and avisos.tela_cheia()
+        cheia = self.recurso("tela_cheia") and self.mundo.tela_cheia()
         if cheia and self.isVisible():
             self.hide()
             self.escondido_tela_cheia = True
@@ -393,7 +431,7 @@ class Mascote(QWidget):
     def _resumo(self):
         if not self.sessoes:
             return "claudinho: nenhuma sessão do Claude Code"
-        agora, linhas = time.time(), []
+        agora, linhas = self.mundo.agora(), []
         for s in self.sessoes:
             linhas.append(self._frase(s, agora))
             if s.estado == "pronto" and s.resumo:
@@ -402,7 +440,7 @@ class Mascote(QWidget):
 
     def abrir(self, sessao):
         self.vistos.add(sessao.chave)
-        avisos.focar_vscode(sessao.projeto, sessao.cwd)
+        self.mundo.focar_vscode(sessao.projeto, sessao.cwd)
         self.atualizar()
 
     def apagar_recado(self, recado):
@@ -420,7 +458,7 @@ class Mascote(QWidget):
     # ---------------- animação, andar e espiar ----------------
 
     def tick(self):
-        agora = time.time()
+        agora = self.mundo.agora()
         duracao = cenas.DURACAO_INTERACAO.get(self.interacao)
         if duracao and agora - self.interacao_desde > duracao:
             self.interacao = ""
@@ -434,71 +472,223 @@ class Mascote(QWidget):
         self.olhar_mouse = None
         if self.recurso("interacao") and self.hover_desde is None and self.voo is None:
             centro = self.mapToGlobal(self.area().center().toPoint())
-            cursor = QCursor.pos()
+            cursor = self.mundo.cursor()
             self.olhar_mouse = rotina.olhar_para(cursor.x() - centro.x(), cursor.y() - centro.y())
+        if self.config["onde"] == "vazio":
+            self._olhar_a_tela(agora)
+        if agora - self.chao_lido > 0.25:
+            self._ler_chao(agora)
         self._andar(agora)
+        self._acompanhar_chao()
+        self.poeiras = [n for n in self.poeiras if agora - n[0] < efeitos.POEIRA_DURA[n[3]]]
+        if self.aberto:                                  # o mouse saiu do balão aberto
+            cursor = self.mapFromGlobal(self.mundo.cursor())
+            if not any(self._chave(alvo) == self.aberto and caixa.contains(cursor) for caixa, alvo in self.baloes):
+                self.aberto = None
         self.update()
 
-    # ---------------- arremesso ----------------
+    # ---------------- onde ficar ----------------
 
-    def _limites_voo(self):
-        """(esquerda, direita, teto, chão) da posição da janela para o mascote não sair da tela."""
-        tela = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
-        g = tela.availableGeometry()
-        corpo_topo = self.base_mascote.y() + desenho.FOLGA * self.px
-        return (g.left() - self.base_mascote.x(), g.right() - self.base_mascote.right(),
-                g.top() - corpo_topo, g.bottom() - ALTURA + 1)
+    def _aplicar_tamanho(self, px):
+        self.px = px
+        mw, mh = desenho.tamanho(px)
+        self.base_mascote = QRectF(LARGURA - mw - 8, ALTURA - mh, mw, mh)
 
-    def _arremessar(self, vx, vy):
-        self.voo = rotina.Voo(float(self.x()), float(self.y()), vx, vy)
-        self.voo_ultimo, self.andando = time.time(), False
-        self._interagir("voando")
-        self.timer_voo.start(16)
+    def _ler_chao(self, agora):
+        """Descobre a altura em que os pés devem ficar, pela janela que está embaixo do mascote."""
+        self.chao_lido = agora
+        onde = self.config["onde"]
+        if onde not in rotina.ONDE or onde == "livre":
+            self.modo = "livre"
+            if self.px != self.px_config:
+                self._aplicar_tamanho(self.px_config)
+            return
+        if self.voo is not None or self._arrasto is not None:
+            return
+        if onde == "topo" and (QApplication.activePopupWidget()          # com menu aberto não há "janela
+                               or self._menu_bandeja is not None         # da frente": não mexe em nada
+                               and self._menu_bandeja.isVisible()):
+            self.sem_topo = 0
+            return
+        modo_antes, chao_antes = self.modo, self.chao_y
+        meio = self.x() + int(self.base_mascote.center().x())
+        pes = QPoint(meio, self.y() + ALTURA - 2)
+        tela = self.mundo.tela_em(pes, self.geometry().center())
+        g, util = tela.geometry(), tela.availableGeometry()
+        base_tela, base_util = g.y() + g.height(), util.y() + util.height()
+        escala = tela.devicePixelRatio()                  # Windows fala em px físicos; o Qt, em lógicos
+        fisico = lambda v, origem: int(origem + (v - origem) * escala)
+        logico = lambda v, origem: round(origem + (v - origem) / escala)
+        pedido = onde
+        if onde == "vazio":                               # a altura vem da foto, não da lista de rodapés
+            pedido = "dentro" if self.vigia_vazio.na_barra else "rodape"
+            rodape = self.subida
+        else:
+            exe, r = self.mundo.janela_no_ponto(fisico(meio, g.x()), fisico(base_util - 3, g.y()))
+            rodape = rotina.altura_rodape(exe, logico(r[3], g.y()) if r else 0, base_util,
+                                          self.config["rodapes"])
+        frente = self.mundo.janela_da_frente() if onde == "topo" else None
+        sumiu = onde == "topo" and not frente and modo_antes == "topo"
+        if sumiu and self.mundo.frente_neutra():              # barra ou o próprio menu: a janela segue lá
+            self.sem_topo = 0
+            return
+        self.sem_topo = self.sem_topo + 1 if sumiu else 0
+        if sumiu and self.sem_topo < rotina.QUEDA_CONFIRMA:      # pode ser só uma piscada: espera
+            return
+        self.janela_topo = None
+        if frente:
+            self.janela_topo = (logico(frente[0], g.x()), logico(frente[1], g.y()), logico(frente[2], g.x()))
+        self.modo, self.chao_y = rotina.chao(pedido, base_tela, util.y(), base_util, rodape,
+                                             self.janela_topo[1] if self.janela_topo else None)
+        self.barra_h = base_tela - base_util
+        if onde == "vazio" and self.modo == "rodape":
+            self.modo = "vazio"
+        px = self.px_config
+        if self.modo == "dentro":                         # encolhe até o corpo caber na barra
+            px = max(3, min(px, self.barra_h // desenho.LINHAS))
+        if px != self.px:
+            self._aplicar_tamanho(px)
+        if self.modo == "dentro" and self.isVisible() and not QApplication.activePopupWidget():
+            self.mundo.manter_no_topo(self)
+        if (sumiu and self.recurso("movimento")                  # a janela de baixo sumiu: tombo
+                and rotina.perdeu_o_chao(modo_antes, self.modo, chao_antes, self.chao_y)):
+            self._cair(agora)
 
-    def _passo_voo(self):
-        if self.voo is None:
-            self.timer_voo.stop()
-            return
-        agora = time.time()
-        dt, self.voo_ultimo = min(0.05, agora - self.voo_ultimo), agora
-        evento = rotina.passo_voo(self.voo, dt, *self._limites_voo())
-        self.move(int(self.voo.x), int(self.voo.y))
-        if evento == "pousou":
-            self.voo = None
-            self.timer_voo.stop()
-            self.settings.setValue("pos", self.pos())
-            self.casa = self.pos()
-            self.interacao = ""
-            self._interagir("soltou")
+    # ---------------- espaço vazio ----------------
 
-    def _andar(self, agora):
-        if self.voo is not None:
+    def _reiniciar_vazio(self):
+        """Você mudou o mascote de lugar: esquece o que a foto tinha decidido."""
+        self.geracao += 1
+        self.vigia_vazio = rotina.Vigia()
+        self.x_vazio = self.x_barra = self.analise = None
+        tela = self.mundo.tela_em(self.geometry().center())
+        util = tela.availableGeometry()
+        solto = util.y() + util.height() - (self.y() + ALTURA)
+        self.subida = max(0, min(VAZIO_SUBIDAS[-1], solto))
+
+    def _olhar_a_tela(self, agora):
+        """Aplica a última análise e, a cada VAZIO_A_CADA, fotografa a faixa de baixo para a próxima.
+        A foto fica só na memória: nada é salvo nem enviado."""
+        ocupado = (self.voo is not None or self._arrasto is not None or self.hover_desde is not None
+                   or self.aberto or not self.isVisible() or QApplication.activePopupWidget()
+                   or agora - self.festa[0] < FESTA_DURA        # confete e fogos contariam como conteúdo
+                   or self._efeito_vivo(agora)                  # poeira e paraquedas também
+                   or self.mundo.ocioso_segundos() > VAZIO_PAUSA)  # ninguém olhando (ou tela bloqueada)
+        if ocupado:                                       # nunca foge de quem está usando o mascote
+            self.analise = None
             return
-        ocupado = self.estado != "ocioso" or bool(self.recados)
-        if self.andando:
-            passo = PASSO * (3 if ocupado else 1)
-            x = self.x()
-            if abs(self.alvo_x - x) <= passo:
-                self.move(self.alvo_x, self.y())
-                self.andando = False
-                self.proximo_passeio = agora + ANDAR_A_CADA * random.uniform(0.7, 1.3)
-            else:
-                self.move(x + (passo if self.alvo_x > x else -passo), self.y())
+        if self.analise:
+            self._decidir(*self.analise)
+            self.analise = None
+        if self.analisando or agora - self.foto_lida < VAZIO_A_CADA:
             return
-        if self._arrasto is not None:
+        chao = self.chao_y - ALTURA
+        if self.andando or self.pulo or self.y() != chao:   # a caminho: a foto sairia errada
             return
-        if ocupado and self.x() != self.casa.x():         # algo aconteceu: volta para casa
-            self.alvo_x, self.andando = self.casa.x(), True
+        self.foto_lida = agora
+        self._fotografar()
+
+    def _pegada(self):
+        """(largura, altura) do que está desenhado fora da barra de tarefas, com 8 px de respiro.
+        Encosta na direita e na base da janela."""
+        if self.modo == "dentro":                         # os balões estão deitados: imagina a pilha
+            mw, mh = desenho.tamanho(self.px_config)
+            larguras = [c.width() for c, _ in self.baloes]
+            esq = LARGURA - max([mw + 8 + self._largura_dos_minis(self.px_config)] + [w + 6 for w in larguras])
+            topo = ALTURA - mh - 28 * max(1, len(larguras))
+        else:
+            caixas = [self.base_mascote] + [c for c, _ in self.baloes]
+            esq, topo = min(c.x() for c in caixas), min(c.y() for c in caixas)
+            # os minis contam pela fila sem os clones, que passam logo
+            esq = min(esq, self.base_mascote.x() - self._largura_dos_minis(self.px))
+        return min(int(LARGURA - esq) + 8, LARGURA), min(int(ALTURA - topo) + 8, 220)
+
+    def _largura_dos_minis(self, px):
+        """Quanto os minis de sessão ocupam à esquerda do mascote (0 fora do "mostrar sempre")."""
+        if mini_onde(self.config) != "sempre" or not self.minis:
+            return 0
+        return -int(desenho.caixas_das_sessoes(0, 0, px, len(self.minis), False)[-1][0])
+
+    def _meus_retangulos(self):
+        """Onde há desenho nosso, em px da janela: não conta como conteúdo da tela."""
+        corpo = self.area()
+        topo = corpo.y() + (desenho.FOLGA - 4) * self.px
+        meus = [QRectF(corpo.x() - 2 * self.px, topo, corpo.width() + 4 * self.px, ALTURA - topo)]
+        if self.pose:                                     # acessórios saem do corpo: lupa, vassoura, clones
+            pintado = desenho.caixa_pintada(self.pose, corpo.x(), corpo.y(), self.px, LARGURA, ALTURA)
+            meus.append(pintado.adjusted(-self.px, -self.px, self.px, self.px))     # folga da animação
+        meus += [c.adjusted(-3, -3, 3, 3) for c, _ in self.baloes]
+        meus += self.caixas_minis
+        return meus
+
+    def _fotografar(self):
+        tela = self.mundo.tela_em(self.geometry().center())
+        g, util = tela.geometry(), tela.availableGeometry()
+        base_util = util.y() + util.height()
+        w, h = self._pegada()
+        casa_dir = self.casa.x() + LARGURA                # a pegada encosta na direita da janela
+        esq = max(util.x(), casa_dir - w - VAZIO_ALCANCE)
+        direita = min(util.x() + util.width(), casa_dir + VAZIO_ALCANCE)
+        meus = self._meus_retangulos()
+        faixas = [(base_util - h - VAZIO_SUBIDAS[-1], base_util, w, h, VAZIO_SUBIDAS)]
+        barra = g.y() + g.height() - base_util
+        if barra >= rotina.BARRA_MINIMA:
+            largura_barra = min(LARGURA, desenho.tamanho(self.px)[0] + self._largura_dos_minis(self.px)
+                                + sum(int(c.width()) + 4 for c, _ in self.baloes[:2]) + 24)
+            faixas.append((base_util, base_util + barra, largura_barra, barra - 6, range(0, 7, 3)))
+        pedidos = []
+        for topo, base, pw, ph, subidas in faixas:
+            foto = tela.grabWindow(0, esq - g.x(), topo - g.y(), direita - esq, base - topo).toImage()
+            if foto.isNull():
+                return
+            cinza = foto.scaled((direita - esq) // 2, (base - topo) // 2, Qt.IgnoreAspectRatio,
+                                Qt.FastTransformation).convertToFormat(QImage.Format_Grayscale8)
+            ignorar = [(int(self.x() + r.x() - esq) // 2, int(self.y() + r.y() - topo) // 2,
+                        int(r.width()) // 2 + 1, int(r.height()) // 2 + 1) for r in meus]
+            pedidos.append((bytes(cinza.constBits()), cinza.width(), cinza.height(), cinza.bytesPerLine(),
+                            ignorar, pw // 2, ph // 2, [s // 2 for s in subidas], (casa_dir - pw - esq) // 2))
+        atual = ((self.x() + LARGURA - w - esq) // 2, (base_util - self.subida - h - faixas[0][0]) // 2,
+                 w // 2, h // 2)
+        self.analisando = True
+        self.mundo.em_segundo_plano(self._analisar, self.geracao, pedidos, atual, esq)
+
+    def _analisar(self, geracao, pedidos, atual, esq):
+        """Roda numa thread (Python puro), para a animação não engasgar."""
+        try:
+            resultados, atual_livre = [], True
+            detalhe, visto = 0.0, 0.0
+            for i, (cinza, cw, ch, passo, ignorar, pw, ph, subidas, casa) in enumerate(pedidos):
+                tabela = rotina.tabela_de_detalhe(cinza, cw, ch, passo, ignorar)
+                if i == 0:
+                    atual_livre = rotina.ainda_livre(tabela, *atual)
+                    detalhe, visto = rotina.avaliar(tabela, *atual)
+                achado = rotina.procurar_vazio(tabela, pw, ph, subidas, casa)
+                resultados.append(achado and (esq + achado[0] * 2 + pw * 2 - LARGURA, achado[1] * 2))
+            self.diagnostico = {"detalhe": detalhe, "visto": visto, "livre": atual_livre,    # um dict novo por vez
+                                "achado": resultados[0], "decisao": "esperando",
+                                "achado_barra": resultados[1] if len(resultados) > 1 else None}
+            self.analise = (geracao, atual_livre, resultados)
+        finally:
+            self.analisando = False
+
+    def _decidir(self, geracao, atual_livre, resultados):
+        if geracao != self.geracao:
             return
-        if (not self.recurso("andar") or ocupado or self.hover_desde or self.espiar > 0
-                or agora - self.desde < ANDAR_DEPOIS or agora < self.proximo_passeio):
+        achado = resultados[0]
+        na_barra = resultados[1] if len(resultados) > 1 else None
+        if achado is None and na_barra is None:           # nem em cima nem na barra: fica onde está
+            self.vigia_vazio.seguidas = 0
+            self.diagnostico = {**self.diagnostico, "decisao": "sem lugar"}
             return
-        tela = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
-        g = tela.availableGeometry()
-        minimo = max(g.left() - int(self.base_mascote.x()), self.casa.x() - 200)
-        maximo = min(g.right() - int(self.base_mascote.right()), self.casa.x() + 200)
-        alvo = self.x() + random.choice((-1, 1)) * random.randint(30, 120)
-        self.alvo_x, self.andando = max(minimo, min(maximo, alvo)), True
+        decisao = self.vigia_vazio.passo(atual_livre, achado)
+        self.diagnostico = {**self.diagnostico, "decisao": decisao or "ficar"}
+        if decisao == "ir":
+            self.x_vazio, self.subida = achado
+            self.x_barra = None
+        elif decisao == "barra":
+            self.x_barra = na_barra[0] if na_barra else None
+        if decisao:
+            self.foto_lida = self.mundo.agora() + 1.5            # dá tempo de chegar antes de olhar de novo
 
     # ---------------- desenho ----------------
 
@@ -506,7 +696,7 @@ class Mascote(QWidget):
         trab = self.trabalhando()
         recente = trab[0] if trab else None
         reagiu = max(self.sessoes, key=lambda s: s.reacao_ts, default=None)
-        hoje = datetime.now()
+        hoje = self.mundo.hoje()
         return cenas.Contexto(
             dia=hoje.day, dia_semana=hoje.weekday(), reacao=reagiu.reacao if reagiu else "",
             reacao_ts=reagiu.reacao_ts if reagiu else 0.0, modo=recente.modo if recente else "",
@@ -520,101 +710,200 @@ class Mascote(QWidget):
             subagente_ts=max((s.subagente_ts for s in trab), default=0.0),
             compactando_ts=max((s.compactando_ts for s in self.sessoes), default=0.0),
             oi_ts=self.oi[0], hora=hoje.hour, mes=hoje.month, interacao=self.interacao,
-            interacao_desde=self.interacao_desde, andando=self.andando, recursos=self.config["recursos"])
+            interacao_desde=self.interacao_desde, andando=self.andando, direcao=self.direcao,
+            saltando=bool(self.pulo) and self.pulo[3] == "salto", pouso_ts=self.pouso_ts,
+            paraquedas=bool(self.pulo) and self.pulo[3] == "paraquedas", caindo=self.queda,
+            freando=self.andando and self.embalo == "freia", freada_ts=self.freada_ts,
+            pode_sentar=self.modo != "dentro" and self.espiar == 0 and self.perseguir is None,
+            impulso=bool(self.pulo) and self.pulo[3] == "salto" and agora < self.pulo[0],
+            recursos=self.config["recursos"], cena_forcada=self.cena_forcada)
 
     def paintEvent(self, _evento):
-        agora = time.time()
+        agora = self.mundo.agora()
         if agora >= self.proxima_piscada:
             self.piscando_ate = agora + 0.15
             self.proxima_piscada = agora + random.uniform(3, 6)
         p = QPainter(self)
         area = self.area()
-        self._desenhar_minis(p, agora, area)
-        desenho.desenhar(p, area.x(), area.y(), self.px, desenho.quadro(self._contexto(agora)))
+        self.pose = desenho.quadro(self._contexto(agora))
+        self._desenhar_minis(p, agora, area, self.pose["cena"])
+        desenho.desenhar(p, area.x(), area.y(), self.px, self.pose)
         if self.recurso("comemoracao"):
             efeitos.desenhar(p, area.center().x(), area.y() + desenho.FOLGA * self.px, self.px,
                              self.festa[0], agora, self.festa[1])
+        efeitos.poeira(p, self.x(), self.y(), self.px, self.poeiras, agora)
         self._desenhar_baloes(p, agora, area)
         p.end()
 
-    def _desenhar_minis(self, p, agora, area):
-        """Um claudinho pequeno para cada outra sessão trabalhando (até 3)."""
-        self.minis = []
-        if not self.recurso("mini"):
+    def _desenhar_minis(self, p, agora, area, cena):
+        """Um claudinho pequeno para cada outra sessão trabalhando (até 3), numa fila à esquerda.
+
+        Os clones da cena de subagente quem pinta é o desenho.desenhar; aqui só entram nas caixas.
+        """
+        self.minis, self.caixas_minis = [], []
+        clones = cena == "clones"
+        if clones:
+            self.caixas_minis = [QRectF(*c) for c in desenho.caixas_dos_clones(area.x(), area.y(), self.px)
+                                 if c[0] >= 0]
+        if not self.recurso("mini") or (mini_onde(self.config) == "padrao" and (
+                self.modo == "dentro"                          # na barra, o lado é dos balões
+                or self.config["onde"] == "vazio")):           # procurando vazio, quanto menor melhor
             return
         mpx = max(2, self.px // 2)
-        mw, mh = desenho.tamanho(mpx)
         sem_extras = {**self.config["recursos"], "extras": False}
-        for i, s in enumerate(self.trabalhando()[1:4]):
-            x = area.x() - 11 * self.px - (i + 1) * (mw + 4)
-            y = area.bottom() - mh
+        outras = self.trabalhando()[1:4]
+        vagas = desenho.caixas_das_sessoes(area.x(), area.y(), self.px, len(outras), clones)
+        for i, (s, (x, y, mw, mh)) in enumerate(zip(outras, vagas)):
+            if x < 0:                                          # não cabe na janela
+                continue
             ctx = cenas.Contexto(estado="trabalhando", t=agora + i * 1.7, desde=s.inicio,
                                  ferramenta=s.ferramenta if s.evento == "PostToolUse" else "",
                                  ferramenta_ts=s.ts + i * 1.7, recursos=sem_extras)
-            desenho.desenhar(p, x, y, mpx, desenho.quadro(ctx))
+            desenho.desenhar(p, x, y, mpx, desenho.quadro(ctx), com_clones=False)
+            self.caixas_minis.append(QRectF(x, y, mw, mh))
             self.minis.append((QRectF(x, y + desenho.FOLGA * mpx, mw, mh - desenho.FOLGA * mpx), s))
 
-    def _desenhar_baloes(self, p, agora, area):
-        itens = []                                        # (texto, status, cor, alvo), de baixo para cima
+    def _itens_dos_baloes(self, agora):
+        """[(texto, status, cor, alvo)], de baixo para cima."""
+        compacto = self.recurso("compacto")
+        pend = sessoes.pendentes(self.sessoes, self.vistos)
+        mostradas = self.trabalhando()[:MAX_BALOES] + pend[:MAX_BALOES]
+        projetos = [s.projeto for s in mostradas]
+
+        def partes(s):
+            if not compacto:
+                return self._partes(s, agora)
+            return sessoes.partes_compactas(s, self._titulo(s), agora, com_tempo=self.recurso("titulo_tempo"),
+                                            repetido=projetos.count(s.projeto) > 1)
+
+        itens = []
         if self.oi[0] and agora - self.oi[0] < cenas.OI_POR and self.recurso("extras"):
             itens.append((f"oi, {self.oi[1]}!", "", "oi", None))
         itens += [(texto, "", humor, ("aviso", (texto, humor, ate))) for texto, humor, ate in self.avisos_app]
-        itens += [(*self._partes(s, agora), "trabalhando", ("sessao", s))
-                  for s in self.trabalhando()[:MAX_BALOES]]
+        itens += [(*partes(s), "trabalhando", ("sessao", s)) for s in mostradas if s.estado == "trabalhando"]
         itens += [(r.texto, "", r.humor, ("recado", r)) for r in self.recados[-MAX_BALOES:]]
-        pend = sessoes.pendentes(self.sessoes, self.vistos)
-        itens += [(*self._partes(s, agora), s.estado, ("sessao", s)) for s in pend[:MAX_BALOES]]
+        itens += [(*partes(s), s.estado, ("sessao", s)) for s in pend[:MAX_BALOES]]
         if len(pend) > MAX_BALOES:
-            itens.append((f"+{len(pend) - MAX_BALOES} (botão direito no mascote para dispensar)",
-                          "", "trabalhando", None))
+            extra = len(pend) - MAX_BALOES
+            texto = f"+{extra}" if compacto else f"+{extra} (botão direito no mascote para dispensar)"
+            itens.append((texto, "", "trabalhando", None))
         if self.nao_perturbe():                           # só o que precisa de você passa
             itens = [i for i in itens if i[2] == "atencao"]
+        return itens
+
+    @staticmethod
+    def _chave(alvo):
+        """Identifica o balão entre um desenho e outro."""
+        if not alvo:
+            return None
+        tipo, item = alvo
+        return (tipo, item[0] if tipo == "aviso" else item.id)
+
+    def _linhas_abertas(self, alvo, agora):
+        """O que o balão recolhido mostra a mais com o mouse em cima."""
+        tipo, item = alvo
+        if tipo == "sessao":
+            return sessoes.detalhes(item, self._titulo(item), agora, self._uso_contexto(item))
+        texto = item[0] if tipo == "aviso" else item.texto
+        return textwrap.wrap(texto, 46, max_lines=5, placeholder=" …")
+
+    def _desenhar_baloes(self, p, agora, area):
         p.setRenderHint(QPainter.Antialiasing, True)
         fm, fmb = QFontMetrics(self.fonte), QFontMetrics(self.fonte_negrito)
+        compacto = self.recurso("compacto")
+        deitado = self.modo == "dentro"                   # na barra de tarefas: lado a lado, sem empilhar
+        itens = self._itens_dos_baloes(agora)
+        if deitado:
+            itens.sort(key=lambda i: URGENCIA.get(i[2], len(URGENCIA)))   # o mais urgente junto do mascote
         self.baloes = []
-        base = area.y() - 4                               # acima da folga do pulo e do "!"
         folga, icone_w, h = 9, 17, fm.height() + 8
-        for texto, status, cor, alvo in itens:
+        base = area.y() - 4                               # acima da folga do pulo e do "!"
+        direita = area.x() - 3 * self.px
+        if deitado and mini_onde(self.config) == "sempre" and self.caixas_minis:
+            direita = min(direita, min(c.x() for c in self.caixas_minis) - 6)   # à esquerda dos minis
+        base_deitado = ALTURA - max(0, (self.barra_h - h) // 2)
+        maximo = 190 if compacto else LARGURA_BALAO
+        aberto = None                                     # na barra, desenhado por último, por cima dos outros
+        for n, (texto, status, cor, alvo) in enumerate(itens):
             com_icone = cor in ICONE_ESTADO or cor == "trabalhando"
             esq = folga + (icone_w if com_icone else 0)
             status_w = fmb.horizontalAdvance(status) + 8 if status else 0
-            texto = fm.elidedText(texto, Qt.ElideRight, LARGURA_BALAO - esq - status_w - folga)
-            w = esq + fm.horizontalAdvance(texto) + status_w + folga
-            caixa = QRectF(LARGURA - w - 6, base - h, w, h)
-            fundo = FUNDO_ESTADO.get(cor, FUNDO_ESTADO["trabalhando"])
-            p.setPen(QPen(fundo.darker(140), 1))
-            p.setBrush(fundo)
-            p.drawRoundedRect(caixa, h / 2, h / 2)
-            meio = caixa.center().y()
-            if cor == "trabalhando":
-                self._pontinhos(p, caixa.x() + folga + 1, meio, agora)
-            elif com_icone:
-                p.setFont(self.fonte_negrito)
-                p.setPen(COR_TEXTO_BALAO)
-                p.drawText(QRectF(caixa.x() + folga - 2, caixa.y(), icone_w, h), Qt.AlignCenter,
-                           ICONE_ESTADO[cor])
-            p.setFont(self.fonte)
-            p.setPen(COR_TEXTO_APAGADO if cor == "trabalhando" else COR_TEXTO_BALAO)
-            p.drawText(QRectF(caixa.x() + esq, caixa.y(), w, h), Qt.AlignVCenter | Qt.AlignLeft, texto)
-            if status:
-                p.setFont(self.fonte_negrito)
-                p.setPen(COR_PONTINHOS if cor == "trabalhando" else COR_TEXTO_BALAO)
-                p.drawText(QRectF(caixa.right() - folga - status_w + 8, caixa.y(), status_w, h),
-                           Qt.AlignVCenter | Qt.AlignLeft, status)
-            if alvo and alvo[0] == "sessao":
-                self._barra_contexto(p, caixa, self._uso_contexto(alvo[1]))
-            if alvo:
-                self.baloes.append((caixa, alvo))
-            base -= h + 4
+            curto = fm.elidedText(texto, Qt.ElideRight, maximo - esq - status_w - folga)
+            w = esq + fm.horizontalAdvance(curto) + status_w + folga
+            linhas = []
+            if compacto and alvo and self._chave(alvo) == self.aberto:
+                linhas = self._linhas_abertas(alvo, agora)
+            if deitado:
+                resto = len(itens) - n
+                reserva = 40 if resto > 1 else 0          # lugar para o "+N"
+                if direita - w < reserva:
+                    mais = f"+{resto}"
+                    largura = fm.horizontalAdvance(mais) + 2 * folga
+                    self._balao(p, QRectF(max(0.0, direita - largura), base_deitado - h, largura, h), mais, "",
+                                "trabalhando", None, (folga, 0, h), [], agora, icone=False)
+                    break
+                caixa = QRectF(direita - w, base_deitado - h, w, h)
+                direita -= w + 4
+            else:
+                caixa = QRectF(LARGURA - w - 6, base - h, w, h)
+            if linhas:
+                largo = min(LARGURA_BALAO, max([w] + [fm.horizontalAdvance(t) + 2 * folga for t in linhas]))
+                alto = h + len(linhas) * fm.height() + 6
+                x = max(0.0, caixa.right() - largo)
+                caixa = QRectF(x, caixa.bottom() - alto, largo, alto)
+            pintura = (caixa, curto, status, cor, alvo, (esq, status_w, h), linhas)
+            if linhas and deitado:
+                aberto = pintura
+            else:
+                self._balao(p, *pintura, agora)
+                if alvo:
+                    self.baloes.append((caixa, alvo))
+            if not deitado:
+                base -= caixa.height() + 4
+        if aberto:
+            self._balao(p, *aberto, agora)
+            self.baloes.insert(0, (aberto[0], aberto[4]))  # primeiro no clique também
+
+    def _balao(self, p, caixa, texto, status, cor, alvo, medidas, linhas, agora, icone=True):
+        """Pinta um balão: cabeçalho de uma linha e, se estiver aberto, as linhas de detalhe."""
+        esq, status_w, h = medidas
+        folga, icone_w = 9, 17
+        fm = QFontMetrics(self.fonte)
+        fundo = QColor(FUNDO_ESTADO.get(cor, FUNDO_ESTADO["trabalhando"]))
+        if linhas:
+            fundo.setAlpha(255)
+        p.setPen(QPen(fundo.darker(140), 1))
+        p.setBrush(fundo)
+        raio = 10 if linhas else h / 2
+        p.drawRoundedRect(caixa, raio, raio)
+        if icone and cor == "trabalhando":
+            self._pontinhos(p, caixa.x() + folga + 1, caixa.y() + h / 2, agora)
+        elif icone and cor in ICONE_ESTADO:
+            p.setFont(self.fonte_negrito)
+            p.setPen(COR_TEXTO_BALAO)
+            p.drawText(QRectF(caixa.x() + folga - 2, caixa.y(), icone_w, h), Qt.AlignCenter, ICONE_ESTADO[cor])
+        p.setFont(self.fonte)
+        p.setPen(COR_TEXTO_APAGADO if cor == "trabalhando" else COR_TEXTO_BALAO)
+        p.drawText(QRectF(caixa.x() + esq, caixa.y(), caixa.width(), h), Qt.AlignVCenter | Qt.AlignLeft, texto)
+        largura = int(caixa.width()) - 2 * folga
+        for i, linha in enumerate(linhas):
+            p.drawText(QRectF(caixa.x() + folga, caixa.y() + h + i * fm.height(), largura, fm.height()),
+                       Qt.AlignVCenter | Qt.AlignLeft, fm.elidedText(linha, Qt.ElideRight, largura))
+        if status:
+            p.setFont(self.fonte_negrito)
+            p.setPen(COR_PONTINHOS if cor == "trabalhando" else COR_TEXTO_BALAO)
+            p.drawText(QRectF(caixa.right() - folga - status_w + 8, caixa.y(), status_w, h),
+                       Qt.AlignVCenter | Qt.AlignLeft, status)
+        if alvo and alvo[0] == "sessao":
+            self._barra_contexto(p, caixa, self._uso_contexto(alvo[1]), min(h, caixa.height()) / 2)
 
     @staticmethod
-    def _barra_contexto(p, caixa, uso):
+    def _barra_contexto(p, caixa, uso, margem):
         """Barrinha na base do balão: quanto da janela de contexto a sessão já ocupa."""
         if not uso:
             return
         fracao = uso[1]
         cor = next(c for limite, c in COR_CONTEXTO if fracao >= limite)
-        margem = caixa.height() / 2
         trilho = QRectF(caixa.x() + margem, caixa.bottom() - 4, caixa.width() - 2 * margem, 2)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(255, 255, 255, 50))
@@ -640,10 +929,13 @@ class Mascote(QWidget):
 
     def _interagir(self, tipo):
         if self.recurso("interacao"):
-            self.interacao, self.interacao_desde = tipo, time.time()
+            self.interacao, self.interacao_desde = tipo, self.mundo.agora()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.area().contains(e.position()):
+            if self.queda:                                # pegou no meio do tombo
+                self.voo, self.queda = None, False
+                self.timer_voo.stop()
             self._arrasto = e.globalPosition().toPoint() - self.pos()
             self._inicio, self._moveu = e.globalPosition().toPoint(), False
 
@@ -651,20 +943,25 @@ class Mascote(QWidget):
         if self._arrasto is not None:
             atual = e.globalPosition().toPoint()
             if not self._moveu and (atual - self._inicio).manhattanLength() > 4:
-                self._moveu, self.andando = True, False
+                self._moveu, self.andando, self.embalo = True, False, ""
                 self._interagir("arrastando")
             if self._moveu:
                 self.move(atual - self._arrasto)
-                agora = time.time()                       # as últimas posições dão a velocidade ao soltar
+                agora = self.mundo.agora_do_mouse()       # as últimas posições dão a velocidade ao soltar
                 self.amostras = [a for a in self.amostras if agora - a[0] < 0.1] + [(agora, atual.x(), atual.y())]
             return
+        if self.recurso("compacto"):
+            alvo = self._balao_em(e.position())
+            if alvo:
+                self.aberto = self._chave(alvo)
         if self.area().contains(e.position()):
             if self.hover_desde is None:
-                self.hover_desde = time.time()
+                self.hover_desde = self.mundo.agora()
         else:
             self._sair_do_mascote()
 
     def leaveEvent(self, _e):
+        self.aberto = None
         self._sair_do_mascote()
 
     def _sair_do_mascote(self):
@@ -677,7 +974,7 @@ class Mascote(QWidget):
         if self._arrasto is not None and e.button() == Qt.LeftButton:
             self._arrasto = None
             if self._moveu:
-                agora = time.time()
+                agora = self.mundo.agora_do_mouse()
                 recentes = [a for a in self.amostras if agora - a[0] < 0.1]
                 self.amostras = []
                 velocidade = rotina.velocidade_ao_soltar(recentes) if self.recurso("interacao") else None
@@ -686,6 +983,7 @@ class Mascote(QWidget):
                     return
                 self.settings.setValue("pos", self.pos())
                 self.casa = self.pos()
+                self._reiniciar_vazio()
                 self._interagir("soltou")
                 return
             pend = sessoes.pendentes(self.sessoes, self.vistos)
@@ -723,10 +1021,10 @@ class Mascote(QWidget):
             balao = self._balao_em(pos)
             if self.area().contains(pos):
                 QToolTip.showText(e.globalPos(), self._resumo(), self)
-            elif balao:
+            elif balao and not self.recurso("compacto"):  # recolhido abre no próprio balão
                 QToolTip.showText(e.globalPos(), self._dica_do_balao(*balao), self)
             elif mini:
-                QToolTip.showText(e.globalPos(), self._frase(mini, time.time()), self)
+                QToolTip.showText(e.globalPos(), self._frase(mini, self.mundo.agora()), self)
             else:
                 QToolTip.hideText()
             return True
@@ -738,34 +1036,36 @@ class Mascote(QWidget):
             return item.texto
         if tipo == "aviso":
             return item[0]
-        linhas = [self._frase(item, time.time())]
-        if item.estado == "atencao" and item.detalhe:
-            linhas.append(f"quer rodar: {item.detalhe}")
-        elif item.estado == "pronto" and item.resumo:
-            linhas.append(item.resumo)
-        elif item.estado == "trabalhando" and item.ferramenta:
-            linhas.append(f"última ferramenta: {item.ferramenta}")
-        if item.tarefas and item.tarefas[1]:
-            linhas.append(f"tarefas: {item.tarefas[0]} de {item.tarefas[1]}")
-        uso = self._uso_contexto(item)
-        if uso:
-            linhas.append(f"contexto: {uso[0] // 1000} mil tokens ({uso[1]:.0%})")
-        return "\n".join(linhas)
+        agora = self.mundo.agora()
+        return "\n".join([self._frase(item, agora)]
+                         + sessoes.detalhes(item, "", agora, self._uso_contexto(item)))
 
     # ---------------- janela, menu e bandeja ----------------
 
     def _posicionar(self):
         salvo = self.settings.value("pos")
-        if isinstance(salvo, QPoint) and QApplication.screenAt(salvo + QPoint(LARGURA - 40, ALTURA - 20)):
+        if isinstance(salvo, QPoint) and self.mundo.tela_em(salvo + QPoint(LARGURA - 40, ALTURA - 20),
+                                                           padrao=False):
             self.move(salvo)
             return
-        g = QApplication.primaryScreen().availableGeometry()
+        g = self.mundo.tela_em().availableGeometry()
         self.move(g.right() - LARGURA - 16, g.bottom() - ALTURA + 1)   # encostado na barra de tarefas
 
     def _mudar_recurso(self, chave, ligado):
         self.config["recursos"][chave] = ligado
-        salvar_recursos(self.config["recursos"])
+        self.mundo.salvar_chave("recursos", dict(self.config["recursos"]))
         self.atualizar()
+
+    def _mudar_onde(self, onde):
+        self.config["onde"] = onde
+        self.mundo.salvar_chave("onde", onde)
+        self._reiniciar_vazio()
+        self._ler_chao(self.mundo.agora())
+
+    def _mudar_mini_onde(self, valor):
+        self.config["mini_onde"] = valor
+        self.mundo.salvar_chave("mini_onde", valor)
+        self.update()
 
     def _preencher_menu(self, menu):
         menu.clear()
@@ -784,14 +1084,24 @@ class Mascote(QWidget):
         atalho.setEnabled(False)
         menu.addAction(atalho)
         menu.addSeparator()
+        lugar = menu.addMenu("Onde ficar")
+        for chave, nome in rotina.ONDE.items():
+            acao = QAction(nome, lugar, checkable=True, checked=self.config["onde"] == chave)
+            acao.triggered.connect(lambda _=False, c=chave: self._mudar_onde(c))
+            lugar.addAction(acao)
+        minis = menu.addMenu("Mini claudinhos")
+        for chave, nome in MINI_ONDE.items():
+            acao = QAction(nome, minis, checkable=True, checked=mini_onde(self.config) == chave)
+            acao.triggered.connect(lambda _=False, c=chave: self._mudar_mini_onde(c))
+            minis.addAction(acao)
         submenu = menu.addMenu("Recursos")
         for chave, nome in RECURSOS.items():
             acao = QAction(nome, submenu, checkable=True, checked=self.recurso(chave))
             acao.toggled.connect(lambda v, c=chave: self._mudar_recurso(c, v))
             submenu.addAction(acao)
         inicio = QAction("Iniciar com o Windows", menu, checkable=True,
-                         checked=avisos.inicia_com_windows(APP_PY))
-        inicio.toggled.connect(lambda v: avisos.definir_inicio_com_windows(v, APP_PY))
+                         checked=self.mundo.inicia_com_windows(APP_PY))
+        inicio.toggled.connect(lambda v: self.mundo.definir_inicio_com_windows(v, APP_PY))
         menu.addAction(inicio)
         menu.addAction("Mostrar / esconder", lambda: self.setVisible(not self.isVisible()))
         menu.addSeparator()
@@ -807,17 +1117,17 @@ class Mascote(QWidget):
         for item in historico:
             sid, transcript = str(item.get("id") or ""), str(item.get("transcript") or "")
             if sid not in self.titulos and transcript:
-                self.titulos[sid] = (sessoes.titulo(transcript), time.time())
+                self.titulos[sid] = (sessoes.titulo(transcript), self.mundo.agora())
             titulo = self.titulos.get(sid, ("", 0))[0]
             quando = datetime.fromtimestamp(item["ts"])
-            dia = "" if quando.date() == datetime.now().date() else quando.strftime("%d/%m ")
+            dia = "" if quando.date() == self.mundo.hoje().date() else quando.strftime("%d/%m ")
             nome = f"{dia}{quando:%H:%M}  {item.get('projeto', '?')}" + (f" · {titulo}" if titulo else "")
             nome += f"  ({sessoes.duracao(sessoes.duracao_da_tarefa(item))})"
             projeto, cwd = str(item.get("projeto") or ""), str(item.get("cwd") or "")
-            submenu.addAction(nome.replace("&", "&&"), lambda p=projeto, c=cwd: avisos.focar_vscode(p, c))
+            submenu.addAction(nome.replace("&", "&&"), lambda p=projeto, c=cwd: self.mundo.focar_vscode(p, c))
 
     def _criar_bandeja(self):
-        if not QSystemTrayIcon.isSystemTrayAvailable():
+        if not self.mundo.bandeja_disponivel():
             return None
         imagem = QPixmap(32, 32)
         imagem.fill(Qt.transparent)

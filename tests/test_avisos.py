@@ -28,3 +28,7 @@ def test_ler_atalho():
     assert avisos.ler_atalho("win+1") == (0x0008, ord("1"))
     for ruim in ("", "c", "ctrl+", "hiper+c", "ctrl+alt+enter", None):
         assert avisos.ler_atalho(ruim) is None
+
+
+def test_frente_neutra_real_sem_erro():
+    assert avisos.frente_neutra() in (True, False)
