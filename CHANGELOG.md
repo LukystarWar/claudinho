@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Alterado (música)
+- Menu **Ouvir música com** (config `musica_com`): headset maior, com microfone, caixa de som no chão ou
+  **Alternar sozinho** (troca a cada 2 minutos). Na
+  barra de tarefas a caixa vira headset; andando, no ar ou com acessório à esquerda ela some.
+
+### Corrigido (digitando)
+- Ao digitar ele parecia ter quatro braços: os dois laterais agora descem até o teclado.
+- Escrevendo e com a prancheta os braços seguram o lápis e a prancheta; bebendo água não sobra mais um
+  terceiro braço. Lupa e carimbo ganham a manga da roupa.
+
 ### Adicionado (música)
 - Com o Spotify tocando ele usa fones, solta notas e, parado, dança 12 s a cada 30 s sem cochilar. Recurso
   **Reações ao PC** (chave `pc`). Só o título da janela é lido, para saber se há música.

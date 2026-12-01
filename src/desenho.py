@@ -51,8 +51,11 @@ BRACOS = {
     "dir_baixo": ((12, 3), (13, 3)),
     "dir_cima": ((12, 2), (13, 1)),              # tchauzinho
     "dir_cachimbo": ((12, 5), (13, 5)),          # segura o fornilho do cachimbo por baixo
-    "esq_nenhum": (),                            # o braço é pintado junto com a lupa
+    "esq_nenhum": (),                            # o braço é pintado junto com o objeto (lupa, teclado)
+    "dir_nenhum": (),
 }
+OCUPAM_A_ESQUERDA = {"globo", "vassoura", "carimbo", "foguete", "clones", "copo", "caneca", "leque",
+                     "guarda_chuva"}              # acessórios no lugar da caixa de som
 LINHAS_DE_CODIGO = (5, 3, 6, 2, 4, 6, 3, 5, 1, 4)
 
 
@@ -189,7 +192,14 @@ def quadro(ctx):
     if (ctx.olhar_mouse and nome in ("respirando", "olhar", "acenando", "carinho", "sentado")
             and pose["olhos"] == "aberto"):
         pose["olhar"] = ctx.olhar_mouse
+    props = set(pose["props"])                   # quem segura algo na frente usa os próprios braços
+    if props & {"notebook", "lapis", "prancheta", "mapa"}:
+        pose.update(braco_esq="esq_nenhum", braco_dir="dir_nenhum")
+    elif "copo" in props:
+        pose.update(braco_esq="esq_nenhum")
     _vestir(pose, ctx)
+    if pose["lupa"] or OCUPAM_A_ESQUERDA & set(pose["props"]):
+        pose["caixa"] = False                    # o lugar dela está ocupado
     return pose
 
 
@@ -340,9 +350,11 @@ def desenhar(p, x0, y0, px, pose, com_clones=True):
         peca("chapeu")
     if pose["fones"]:
         _fones(corpo, com_chapeu)
-    elif pose["fones_musica"]:
-        _fones(corpo, com_chapeu, arco=BRANCO, concha=VERDE)
-        _notas(pixel, t)
+    elif pose["headset"]:
+        _headset(pixel, inclinar)
+        _notas(pixel, t, -1.5, 0.5)
+    if pose["caixa"]:
+        _caixa_de_som(pixel, chao, t)
     _props_frente(p, pixel, corpo, pose, t, x0, topo, px)
     if pose["suor"]:
         queda = (t % 1.5) / 1.5
@@ -427,27 +439,52 @@ def _rosto(corpo, pose, escuro=ESCURO):
         corpo(7, 2, ESCURO)
 
 
-def _notas(pixel, t):
-    """Duas notas musicais subindo à esquerda e sumindo."""
-    for i, col in enumerate((-1.5, -0.5)):
+def _notas(pixel, t, esq, base_lin, base=None):
+    """Duas notas musicais subindo e sumindo."""
+    for i, col in enumerate((esq, esq + 1)):
         sobe = ((t + i * 0.8) % 1.6) / 1.6
         cor = QColor(BRANCO if i else VERDE)
         cor.setAlpha(int(255 * (1 - sobe)))
-        lin = 0.5 - sobe * 3 - i
+        lin = base_lin - sobe * 3 - i
         for c, dl in ((col, 0), (col + 0.5, 0), (col + 0.5, -0.5), (col + 0.5, -1)):
-            pixel(c, lin + dl, cor, larg=0.5, alt=0.5)
+            pixel(c, lin + dl, cor, base=base, larg=0.5, alt=0.5)
 
 
-def _fones(corpo, com_chapeu, arco=CINZA, concha=VERMELHO):
-    """Fones de ouvido do não perturbe ou da música (só as conchas quando há chapéu)."""
+def _headset(pixel, inclinar):
+    """Música no fone: arco por cima de tudo, conchas grandes e microfone."""
+    def b(col, lin, larg, alt, cor):
+        pixel(col, lin, cor, dx_extra=inclinar, larg=larg, alt=alt)
+
+    b(2, -1.2, 10, 0.8, ESCURO)
+    for col in (1.2, 11.8):
+        b(col, -0.6, 1, 1.4, ESCURO)
+    for col in (0.4, 11.6):
+        b(col, 0.8, 2, 3.2, ESCURO)
+        b(col + 0.5, 1.4, 1, 2, VERDE)
+    b(1, 4, 0.5, 1.2, ESCURO)
+    b(1, 4.8, 2.6, 0.5, ESCURO)
+    b(3.2, 4.5, 1.2, 1, CINZA)
+
+
+def _caixa_de_som(pixel, chao, t):
+    """Música na caixa: no chão, à esquerda, sem pular nem inclinar junto."""
+    for col, lin, larg, alt, cor in ((-8, 3, 5, 6, ESCURO), (-6.5, 3.5, 2, 1.5, CINZA_CLARO),
+                                     (-7.5, 5.5, 4, 3, CINZA), (-6.5, 6, 2, 2, CINZA_CLARO),
+                                     (-6, 6.5, 1, 1, ESCURO)):
+        pixel(col, lin, cor, base=chao, larg=larg, alt=alt)
+    _notas(pixel, t, -7, 2, base=chao)
+
+
+def _fones(corpo, com_chapeu):
+    """Não perturbe: fones de ouvido (só as conchas quando há chapéu)."""
     if not com_chapeu:
         for col in range(3, 11):
-            corpo(col, -1, arco)
-        corpo(2, 0, arco)
-        corpo(11, 0, arco)
+            corpo(col, -1, CINZA)
+        corpo(2, 0, CINZA)
+        corpo(11, 0, CINZA)
     for col in (1, 12):
         corpo(col, 1, ESCURO)
-        corpo(col, 2, concha)
+        corpo(col, 2, VERMELHO)
         corpo(col, 3, ESCURO)
 
 
@@ -528,9 +565,7 @@ def _chapeu_cacador(corpo):
 def _lupa_leitura(pixel, corpo, pose, t):
     """Braço esquerdo erguido segurando a lupa, que varre a tela em linhas, como quem lê."""
     (hx, hy), palavra = pose["lupa"]
-    passos = max(2, math.ceil(math.hypot(hx - 1, hy - 3) / 0.5))   # braço contínuo do ombro à mão
-    for k in range(passos + 1):
-        corpo(1 + k / passos * (hx - 1), 3 + k / passos * (hy - 3), LARANJA)
+    _braco_esticado(corpo, pose, (hx, hy))
     pixel(hx - 0.75, hy - 0.75, MADEIRA)                           # cabo
     pixel(hx - 1.5, hy - 1.5, MADEIRA)
     cx, cy = hx - 3.5, hy - 3.5                                    # centro da lente
@@ -563,7 +598,7 @@ def _nuvem(pixel, pose, t):
         pixel(col, base + queda * 1.6, CHUVA)
 
 
-def _carimbo(pixel, corpo, t):
+def _carimbo(pixel, corpo, pose, t):
     """Commit: o braço esquerdo bate o carimbo num papel no chão."""
     fase = (t % 0.9) / 0.9
     altura = 0 if fase < 0.25 else 2 * min(1.0, (fase - 0.25) / 0.3)
@@ -580,9 +615,7 @@ def _carimbo(pixel, corpo, t):
     pixel(-5, topo, MADEIRA)
     pixel(-5.5, topo - 0.5, MADEIRA)
     pixel(-4.5, topo - 0.5, MADEIRA)
-    passos = 10                                  # braço do ombro até o cabo, sem buracos
-    for k in range(passos + 1):
-        corpo(1 + k / passos * (-5.5), 3 + k / passos * (topo - 3), LARANJA)
+    _braco_esticado(corpo, pose, (-4.5, topo))   # do ombro até o cabo, sem buracos
 
 
 def _foguete(pixel, dt):
@@ -711,9 +744,7 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
                 pixel(col, lin, CINZA)
         pixel(6, 5, CINZA_CLARO)
         pixel(7, 5, CINZA_CLARO)
-        vez = int(t * 8) % 2
-        pixel(3 + vez, 4, LARANJA_CLARO)
-        pixel(9 + vez, 4, LARANJA_CLARO)
+        _maos_no_teclado(corpo, pose, t)
     if "lapis" in props:
         for lin in (5, 6):
             for col in range(3, 11):
@@ -725,6 +756,7 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
         pixel(ponta, 5, ESCURO)
         pixel(ponta + 1, 4, AMARELO)
         pixel(ponta + 2, 3, AMARELO)
+        _maos_escrevendo(corpo, pose, ponta)
     if pose["lupa"]:
         _lupa_leitura(pixel, corpo, pose, t)
     if "cachimbo" in props:
@@ -737,17 +769,18 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
         corpo(8, 0, BRANCO)
         corpo(9, 0, BRANCO)
     if "carimbo" in props:
-        _carimbo(pixel, corpo, t)
+        _carimbo(pixel, corpo, pose, t)
     if "foguete" in props:
         _foguete(pixel, t - pose["desde_cena"])
     if "prancheta" in props:
         _prancheta(pixel, pose, t)
+        _maos_na_prancheta(corpo, pose)
     if "copo" in props:
         for col, lin in ((-3, 3), (-2, 3)):
             pixel(col, lin, VIDRO)
         for col, lin in ((-3, 4), (-2, 4), (-3, 5), (-2, 5)):
             pixel(col, lin, AGUA)
-        pixel(-1, 4, LARANJA)                    # a mão segurando
+        _braco_esticado(corpo, pose, (-1, 4))    # o próprio braço esquerdo segurando
     if "guarda_chuva" in props:
         _guarda_chuva(pixel, t, cordas="cordas" in props)
     if "leque" in props:                         # calor: abana com a mão esquerda
@@ -779,6 +812,50 @@ def _props_frente(p, pixel, corpo, pose, t, x0, topo, px):
         for i in range(3):
             angulo = t * 4 + i * 2.09
             pixel(6.5 + 3.5 * math.cos(angulo), -2.5 + 1.8 * math.sin(angulo), CORES_CODIGO[i])
+
+
+def _cor_da_manga(pose):
+    roupa = pose.get("roupa")
+    return QColor(roupa["manga"]) if roupa and roupa["manga"] else LARANJA
+
+
+def _braco_esticado(corpo, pose, mao):
+    """Braço contínuo do ombro esquerdo até a mão, com a manga até perto dela."""
+    hx, hy = mao
+    passos = max(2, math.ceil(math.hypot(hx - 1, hy - 3) / 0.5))
+    manga = _cor_da_manga(pose)
+    for k in range(passos + 1):
+        col, lin = 1 + k / passos * (hx - 1), 3 + k / passos * (hy - 3)
+        corpo(col, lin, manga if math.hypot(col - hx, lin - hy) >= 1 else LARANJA)
+
+
+def _maos_na_prancheta(corpo, pose):
+    """Os dois braços descem pelos lados e as mãos agarram as bordas."""
+    manga = _cor_da_manga(pose)
+    for lado, para_dentro in ((1, 1), (12, -1)):
+        for col, lin in ((lado, 3), (lado + para_dentro, 4), (lado + para_dentro, 5)):
+            corpo(col, lin, manga)
+        corpo(lado + 2 * para_dentro, 6, LARANJA_CLARO)
+
+
+def _maos_escrevendo(corpo, pose, ponta):
+    """A esquerda segura o papel; a direita segura o lápis e acompanha a escrita."""
+    manga = _cor_da_manga(pose)
+    for col, lin in ((1, 3), (2, 4), (12, 3), *((c, 4) for c in range(ponta + 3, 12))):
+        corpo(col, lin, manga)
+    corpo(3, 5, LARANJA_CLARO)
+    corpo(ponta + 2, 4, LARANJA_CLARO)             # ao lado do lápis, sem esconder
+
+
+def _maos_no_teclado(corpo, pose, t):
+    """Os dois braços saem dos lados e descem até o teclado: os de sempre, não um par a mais."""
+    manga = _cor_da_manga(pose)
+    vez = int(t * 8) % 2
+    esq, dir_ = 3 + vez, 9 + vez                  # colunas das mãos
+    for col, lin in ((1, 3), (12, 3), *((c, 4) for c in range(2, esq)), *((c, 4) for c in range(dir_ + 1, 12))):
+        corpo(col, lin, manga)
+    corpo(esq, 4, LARANJA_CLARO)
+    corpo(dir_, 4, LARANJA_CLARO)
 
 
 def _enfeite(p, x0, topo, px, pose):

@@ -23,6 +23,10 @@ DURACAO_INTERACAO = {"soltou": 0.6, "cutucou": 0.8, "danca": 3.0}
 IMPULSO_DURA = 0.12            # agacha antes de pular
 POUSO_POR = 0.6                # amassa e quica ao pousar
 MUSICA_CICLO, MUSICA_DANCA = 30, 12   # com música, dança 12 s a cada 30 s
+MUSICA_COM = {"headset": "Headset", "caixa": "Caixa de som", "alternar": "Alternar sozinho"}
+MUSICA_TROCA = 120             # s com cada um quando alterna sozinho
+EM_MOVIMENTO = {"arrastado", "voando", "quicando", "caindo", "paraquedas", "impulso", "saltando", "pousando",
+                "freando", "andando"}                    # a caixa de som não sai do chão junto
 SENTAR_DEPOIS = 40             # segundos ocioso até sentar na beirada
 SENTA_EM = {"sentado", "respirando", "olhar", "relogio", "espreguicar", "bocejar", "cafe", "detetive",
             "guarda_chuva", "leque", "dormindo", "mole"}     # o que dá para fazer sentado
@@ -83,6 +87,8 @@ class Contexto:
     roupa: dict | None = None        # do armário (roupas.py)
     chapeus_automaticos: bool = False  # o chapéu da data ou da cena entra no lugar do da roupa
     musica: bool = False             # o Spotify está tocando
+    musica_com: str = "headset"      # como ele ouve: headset, caixa (de som, no chão) ou alternar
+    sem_espaco: bool = False         # na barra ou espiando: não cabe nada no chão ao lado
     recursos: dict = field(default_factory=dict)
 
     def ligado(self, chave):
@@ -178,6 +184,13 @@ def com_musica(ctx):
     return bool(ctx.ligado("pc") and ctx.musica and not ctx.nao_perturbe)
 
 
+def ouve_com(ctx):
+    """"headset" ou "caixa" agora; valor desconhecido no config vale headset."""
+    if ctx.musica_com == "alternar":
+        return "caixa" if int(ctx.t // MUSICA_TROCA) % 2 else "headset"
+    return "caixa" if ctx.musica_com == "caixa" else "headset"
+
+
 def sentado(ctx, nome):
     """Sentar é postura: depois de um tempo parado, a cena (e os gestos) acontecem sentado."""
     return bool(ctx.ligado("movimento") and ctx.pode_sentar and ctx.estado == "ocioso" and nome in SENTA_EM
@@ -223,6 +236,7 @@ def enfeites(ctx, nome):
         "chapeu": chapeu,
         "oculos": datas and ctx.dia_semana == 4 and 14 <= ctx.hora < 22 and nome not in ("dormindo", "detetive"),
         "fones": ctx.nao_perturbe,
-        "fones_musica": com_musica(ctx),
+        "headset": com_musica(ctx) and (ouve_com(ctx) == "headset" or ctx.sem_espaco),
+        "caixa": com_musica(ctx) and ouve_com(ctx) == "caixa" and not ctx.sem_espaco and nome not in EM_MOVIMENTO,
         "sentado": sentado(ctx, nome),
     }

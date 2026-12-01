@@ -232,6 +232,38 @@ def test_com_musica_danca_e_nao_dorme():
     assert cenas.cena(C(t=601, desde=0)) == "dormindo"
     assert cenas.cena(C(t=620, nao_perturbe=True, **tocando)) == "dormindo"
     assert cenas.cena(C(t=601, recursos={"pc": False}, **tocando)) == "dormindo"
-    assert cenas.enfeites(C(musica=True), "x")["fones_musica"]
-    assert not cenas.enfeites(C(musica=True, nao_perturbe=True), "x")["fones_musica"]
+    assert cenas.enfeites(C(musica=True), "x")["headset"]
+    assert not cenas.enfeites(C(musica=True, nao_perturbe=True), "x")["headset"]
     assert not cenas.enfeites(C(t=55, desde=10, pode_sentar=True, musica=True), "musica")["sentado"]
+
+
+def test_digitando_usa_os_proprios_bracos():
+    for cena in ("digitando", "clones"):
+        pose = desenho.quadro(C(cena_forcada=cena))
+        assert not desenho.BRACOS[pose["braco_esq"]] and not desenho.BRACOS[pose["braco_dir"]]
+
+
+def test_caixa_de_som_no_lugar_do_headset():
+    caixa = dict(musica=True, musica_com="caixa")
+    parado = desenho.quadro(C(cena_forcada="digitando", **caixa))
+    assert parado["caixa"] and not parado["headset"]
+    for cena in ("andando", "voando", "varrendo", "clones", "detetive"):
+        assert not desenho.quadro(C(cena_forcada=cena, **caixa))["caixa"], cena
+    na_barra = desenho.quadro(C(sem_espaco=True, **caixa))
+    assert na_barra["headset"] and not na_barra["caixa"]
+    assert not desenho.quadro(C(musica_com="caixa"))["caixa"]                 # sem música
+
+
+def test_musica_alternando_sozinho():
+    alterna = dict(musica=True, musica_com="alternar")
+    assert cenas.enfeites(C(t=10, **alterna), "x")["headset"]                 # 1º bloco de 2 min
+    assert cenas.enfeites(C(t=130, **alterna), "x")["caixa"]                  # 2º
+    assert cenas.enfeites(C(t=250, **alterna), "x")["headset"]
+    assert cenas.enfeites(C(t=130, musica=True, musica_com="xpto"), "x")["headset"]
+
+
+def test_quem_segura_algo_nao_ganha_braco_extra():
+    for cena in ("lapis", "planejando", "checklist", "agua"):
+        pose = desenho.quadro(C(cena_forcada=cena))
+        assert not desenho.BRACOS[pose["braco_esq"]], cena
+        assert bool(desenho.BRACOS[pose["braco_dir"]]) == (cena == "agua"), cena

@@ -70,7 +70,7 @@ PADRAO = {"som": True, "som_pronto": "", "som_atencao": "", "som_info": "", "tel
           "telegram_script": "", "ausente_minutos": 15, "telegram_intervalo_minutos": 10, "tamanho_pixel": 6,
           "atalho": "ctrl+alt+c", "fim_expediente": 18, "pausa_minutos": 50, "aniversario": "",
           "latitude": -9.97, "longitude": -67.81, "contexto_limite": 0, "onde": "rodape", "rodapes": {},
-          "mini_onde": "padrao", "roupa": "", "chapeus_automaticos": False}
+          "mini_onde": "padrao", "musica_com": "headset", "roupa": "", "chapeus_automaticos": False}
 MINI_ONDE = {"padrao": "Esconder no espaço vazio e na barra", "sempre": "Mostrar em todos os lugares"}
 PASTA_SONS = RAIZ / "assets" / "sons"      # som_* vazio no config usa o 8-bit daqui
 PASTA_ROUPAS = RAIZ / "assets" / "roupas"
@@ -731,6 +731,7 @@ class Mascote(Movimento, QWidget):
             pode_sentar=self.modo != "dentro" and self.espiar == 0 and self.perseguir is None,
             impulso=bool(self.pulo) and self.pulo[3] == "salto" and agora < self.pulo[0],
             recursos=self.config["recursos"], cena_forcada=self.cena_forcada, musica=self.musica,
+            musica_com=self.config["musica_com"], sem_espaco=self.modo == "dentro" or self.espiar != 0,
             **self._traje())
 
     def _traje(self):
@@ -1172,6 +1173,13 @@ class Mascote(Movimento, QWidget):
         menu.addAction(atalho)
         menu.addSeparator()
         self._menu_armario(menu.addMenu("Armário"))
+        musica = menu.addMenu("Ouvir música com")
+        for chave, nome in cenas.MUSICA_COM.items():
+            atual = self.config["musica_com"]
+            marcado = chave == (atual if atual in cenas.MUSICA_COM else "headset")
+            acao = QAction(nome, musica, checkable=True, checked=marcado)
+            acao.triggered.connect(lambda _=False, c=chave: self._vestir("musica_com", c))
+            musica.addAction(acao)
         lugar = menu.addMenu("Onde ficar")
         for chave, nome in rotina.ONDE.items():
             acao = QAction(nome, lugar, checkable=True, checked=self.config["onde"] == chave)

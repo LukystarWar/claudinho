@@ -104,7 +104,8 @@ um arquivo em `assets/roupas/<grupo>/` com retângulos e cores (formato em `src/
 
 ## Música
 
-Com o app do Spotify tocando, ele usa fones, solta notas e, quando está parado, dança de tempos em tempos.
+Com o app do Spotify tocando, ele usa um headset ou põe uma caixa de som no chão (menu **Ouvir música com**,
+config `musica_com`; **Alternar sozinho** troca a cada 2 minutos), solta notas e, quando está parado, dança de tempos em tempos.
 No modo não perturbe ele não dança. Desliga no menu **Recursos > Reações ao PC**.
 
 ## Telegram

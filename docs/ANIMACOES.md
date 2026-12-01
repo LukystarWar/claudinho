@@ -68,7 +68,7 @@ cochilo) acontecem sentado.
 | quicando | 0,6 s depois de soltar | `interacao` | `achatado` e pulinho |
 | susto | clique sem aviso pendente | `interacao` | olhos arregalados + "!" |
 | dancando | duplo clique (3 s) | `interacao` | `inclinar` ±1, braços alternando |
-| musica | ocioso com o Spotify tocando, 12 s a cada 30 s (não dorme) | `pc` | dança calma, olhos `feliz` e `fechado`; enfeite `fones_musica` (fones verdes e notas) em qualquer cena, menos no não perturbe |
+| musica | ocioso com o Spotify tocando, 12 s a cada 30 s (não dorme) | `pc` | dança calma, olhos `feliz` e `fechado`; enfeite `headset` ou `caixa` (config `musica_com`) com notas em qualquer cena, menos no não perturbe |
 | andando | passeio pela barra e mudança de lugar | `andar` | inclina, olha para onde vai, pés alternando; corre se for longe, levantando poeira |
 | freando | fim de uma corrida (últimos 30 px) | `movimento` | corpo para trás, pé da frente travando, olhos arregalados no começo, poeira |
 | impulso | 0,12 s antes de um pulo | `movimento` | `achatado`, olhos fechados |
