@@ -183,7 +183,7 @@ def test_sandbox_nao_toca_no_usuario(monkeypatch, tmp_path):
         raise AssertionError("o sandbox tocou no mundo real")
     for nome in ("tocar", "telegram", "focar_vscode", "registrar_atalho", "manter_no_topo", "buscar_clima",
                  "inicia_com_windows", "definir_inicio_com_windows", "ocioso_segundos", "tela_cheia",
-                 "janela_no_ponto", "janela_da_frente", "frente_neutra"):
+                 "janela_no_ponto", "janela_da_frente", "frente_neutra", "spotify_tocando"):
         monkeypatch.setattr(avisos, nome, proibido)
     for alvo, nome in ((app, "salvar_chave"), (app, "carregar_config"), (app, "QLockFile"),
                        (app, "QSystemTrayIcon"), (hook, "pasta_dados"), (mundo, "QSettings")):

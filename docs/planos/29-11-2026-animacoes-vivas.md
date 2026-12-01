@@ -26,7 +26,9 @@ marcadas como **chamada minha** e listadas no fim.
 
 - **Leva 1 (Tarefas 0 a 8): feita.** Falta conferir com o mouse na tela real: poeira, derrapada, sentar,
   paraquedas, tombo no topo (inclusive sem cair ao abrir menus) e o submenu dos mini claudinhos.
-- **Levas 2 e 3: não começadas.** A medição do Spotify precisa de play e pause durante o teste.
+- **Tarefa 11 (Spotify): feita em 01/12/2026.** Medido: tocando (inclusive minimizado) o título da janela
+  `Chrome_WidgetWin_1` é "artista - faixa"; pausado é "Spotify Premium"; fechar no X encerra o app.
+- **Restante das levas 2 e 3: não começado.** A medição do Spotify precisa de play e pause durante o teste.
 - Pendências menores: desligar `movimento` no meio de uma descida deixa a pose de parado; o carinho do
   mouse pode substituir a pose de queda; o último quadro da poeira pode entrar numa foto do modo vazio;
   com os minis em todos os lugares, na barra e com 3 deles, os balões viram só "+N".

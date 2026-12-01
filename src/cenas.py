@@ -22,6 +22,7 @@ GESTO_LONGO = {"detetive": 7, "guarda_chuva": 6, "leque": 6}   # os que precisam
 DURACAO_INTERACAO = {"soltou": 0.6, "cutucou": 0.8, "danca": 3.0}
 IMPULSO_DURA = 0.12            # agacha antes de pular
 POUSO_POR = 0.6                # amassa e quica ao pousar
+MUSICA_CICLO, MUSICA_DANCA = 30, 12   # com música, dança 12 s a cada 30 s
 SENTAR_DEPOIS = 40             # segundos ocioso até sentar na beirada
 SENTA_EM = {"sentado", "respirando", "olhar", "relogio", "espreguicar", "bocejar", "cafe", "detetive",
             "guarda_chuva", "leque", "dormindo", "mole"}     # o que dá para fazer sentado
@@ -81,6 +82,7 @@ class Contexto:
     cena_forcada: str = ""           # só o sandbox usa: mostra esta cena e ignora o resto
     roupa: dict | None = None        # do armário (roupas.py)
     chapeus_automaticos: bool = False  # o chapéu da data ou da cena entra no lugar do da roupa
+    musica: bool = False             # o Spotify está tocando
     recursos: dict = field(default_factory=dict)
 
     def ligado(self, chave):
@@ -160,12 +162,20 @@ def cena(ctx):
         return "digitando" if ciclo < 6 else "monitor" if ciclo < 12 else "pensando"
 
     dormir = DORMIR_DEPOIS_NOITE if ctx.ligado("ambiente") and ctx.noite() else DORMIR_DEPOIS
-    if dt > dormir:
+    tocando = com_musica(ctx)
+    if tocando and t % MUSICA_CICLO < MUSICA_DANCA:
+        return "musica"
+    if dt > dormir and not tocando:
         return "dormindo"
     gesto = random.Random(int(t // GESTO_A_CADA)).choice(gestos(ctx))
     if t % GESTO_A_CADA < GESTO_LONGO.get(gesto, GESTO_POR):
         return gesto
     return "sentado" if sentado(ctx, "sentado") else "respirando"
+
+
+def com_musica(ctx):
+    """Há música para curtir: não perturbe tem precedência."""
+    return bool(ctx.ligado("pc") and ctx.musica and not ctx.nao_perturbe)
 
 
 def sentado(ctx, nome):
@@ -213,5 +223,6 @@ def enfeites(ctx, nome):
         "chapeu": chapeu,
         "oculos": datas and ctx.dia_semana == 4 and 14 <= ctx.hora < 22 and nome not in ("dormindo", "detetive"),
         "fones": ctx.nao_perturbe,
+        "fones_musica": com_musica(ctx),
         "sentado": sentado(ctx, nome),
     }

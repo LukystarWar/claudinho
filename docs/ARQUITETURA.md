@@ -17,7 +17,7 @@ script qualquer ──> falar.py ───────────────�
                         ├─ desenho.py   pose -> pixels (corpo, rosto, acessórios, mini claudinhos)
                         ├─ efeitos.py   confete, fogos e poeira
                         └─ mundo.py     tela, janelas, cursor, relógio, timers, arquivos e efeitos (self.mundo)
-                             └─ avisos.py  som, VS Code, Telegram, ociosidade, tela cheia, registro
+                             └─ avisos.py  som, VS Code, Telegram, ociosidade, tela cheia, Spotify, registro
 ```
 
 Os produtores (hook e falar) e o app só conversam por arquivo. Assim o hook não depende do app estar

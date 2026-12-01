@@ -223,3 +223,15 @@ def test_mini_onde_aceita_so_valores_conhecidos():
     assert app.mini_onde({"mini_onde": "sempre"}) == "sempre"
     assert app.mini_onde({"mini_onde": "xyz"}) == "padrao"
     assert app.PADRAO["mini_onde"] == "padrao"
+
+
+def test_com_musica_danca_e_nao_dorme():
+    tocando = dict(desde=0, musica=True)
+    assert cenas.cena(C(t=601, **tocando)) == "musica"                        # 601 % 30 = 1
+    assert cenas.cena(C(t=620, **tocando)) not in ("musica", "dormindo")
+    assert cenas.cena(C(t=601, desde=0)) == "dormindo"
+    assert cenas.cena(C(t=620, nao_perturbe=True, **tocando)) == "dormindo"
+    assert cenas.cena(C(t=601, recursos={"pc": False}, **tocando)) == "dormindo"
+    assert cenas.enfeites(C(musica=True), "x")["fones_musica"]
+    assert not cenas.enfeites(C(musica=True, nao_perturbe=True), "x")["fones_musica"]
+    assert not cenas.enfeites(C(t=55, desde=10, pode_sentar=True, musica=True), "musica")["sentado"]

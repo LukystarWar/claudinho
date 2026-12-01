@@ -30,5 +30,16 @@ def test_ler_atalho():
         assert avisos.ler_atalho(ruim) is None
 
 
+def test_musica_pelo_titulo_do_spotify():
+    assert not avisos.musica_nos_titulos(["Spotify Premium"])
+    assert not avisos.musica_nos_titulos([""]) and not avisos.musica_nos_titulos([])
+    assert avisos.musica_nos_titulos(["Artista - Faixa"])
+    assert avisos.musica_nos_titulos(["Spotify Free", "Artista - Faixa"])
+
+
+def test_spotify_real_sem_erro():
+    assert avisos.spotify_tocando() in (True, False)
+
+
 def test_frente_neutra_real_sem_erro():
     assert avisos.frente_neutra() in (True, False)

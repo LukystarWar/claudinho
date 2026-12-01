@@ -69,6 +69,9 @@ class Mundo:
     def ocioso_segundos(self):
         return avisos.ocioso_segundos()
 
+    def spotify_tocando(self):
+        return avisos.spotify_tocando()
+
     def cursor(self):
         return QCursor.pos()
 

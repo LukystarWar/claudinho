@@ -57,6 +57,8 @@ CENAS = [
     ("desconjuntar", C("atencao", T + 5.8, T)), ("acenando", C("pronto", T + 5, T)),
     ("carinho", C(t=T, desde=T, interacao="carinho")), ("arrastado", C(t=T, desde=T, interacao="arrastando")),
     ("susto", C(t=T + 0.1, desde=T, interacao="cutucou", interacao_desde=T)), ("dançando", C(t=T + 0.5, desde=T, interacao="danca", interacao_desde=T)),
+    ("música", C(t=T + 1, desde=T - 100, musica=True)),
+    ("fones de música", C("trabalhando", T + 2.06, T, musica=True)),
     ("touca (noite)", C(t=T + 4, desde=T, hora=23)), ("gorro (dezembro)", C("trabalhando", T + 2.06, T, mes=12)),
     ("andando", C(t=T, desde=T, andando=True, direcao=-1)), ("confete", C("pronto", T + 5, T)),
     ("detetive (ocioso)", gesto("detetive")), ("detetive (pausa)", C("trabalhando", 5.6 * 200 + 4.8, 0, ferramenta="Read", ferramenta_ts=5.6 * 200 + 4.5)),

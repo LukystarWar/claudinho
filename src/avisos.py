@@ -50,6 +50,33 @@ def janelas_vscode():
     return achadas                                   # EnumWindows já vem na ordem de cima para baixo
 
 
+TITULOS_PARADO = {"Spotify", "Spotify Premium", "Spotify Free"}
+
+
+def musica_nos_titulos(titulos):
+    """Tocando, o título da janela do Spotify é "artista - faixa"; parado, é o nome do app."""
+    return any(t and t not in TITULOS_PARADO for t in titulos)
+
+
+def spotify_tocando():
+    """Há música no app do Spotify? Os títulos só são lidos aqui dentro e não saem desta função."""
+    user32 = ctypes.windll.user32
+    titulos = []
+
+    def cada(hwnd, _):
+        classe = ctypes.create_unicode_buffer(32)
+        user32.GetClassNameW(hwnd, classe, 32)                 # filtrar antes de olhar o exe é bem mais barato
+        tamanho = user32.GetWindowTextLengthW(hwnd)
+        if classe.value == "Chrome_WidgetWin_1" and tamanho and _exe_da_janela(hwnd) == "spotify.exe":
+            titulo = ctypes.create_unicode_buffer(tamanho + 1)
+            user32.GetWindowTextW(hwnd, titulo, tamanho + 1)
+            titulos.append(titulo.value)
+        return True
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cada), 0)
+    return musica_nos_titulos(titulos)
+
+
 def escolher_janela(janelas, projeto):
     """A que tem o nome do projeto no título; senão, a usada por último (workspace com várias pastas)."""
     alvo = (projeto or "").lower()

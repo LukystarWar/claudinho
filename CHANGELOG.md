@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Adicionado (música)
+- Com o Spotify tocando ele usa fones, solta notas e, parado, dança 12 s a cada 30 s sem cochilar. Recurso
+  **Reações ao PC** (chave `pc`). Só o título da janela é lido, para saber se há música.
+
 ### Adicionado (armário)
 - Submenu **Armário** com roupas lidas de `assets/roupas/` (config `roupa`) e a opção **Manter chapéus
   automáticos** (config `chapeus_automaticos`). 22 roupas: 13 genéricas e 9

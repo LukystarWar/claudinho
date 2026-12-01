@@ -102,6 +102,11 @@ No menu **Armário** você veste o mascote (config `roupa`). Os mini claudinhos 
 chapéu esconde os chapéus de data e de cena; para vê-los, ligue **Manter chapéus automáticos**. Cada roupa é
 um arquivo em `assets/roupas/<grupo>/` com retângulos e cores (formato em `src/roupas.py`).
 
+## Música
+
+Com o app do Spotify tocando, ele usa fones, solta notas e, quando está parado, dança de tempos em tempos.
+No modo não perturbe ele não dança. Desliga no menu **Recursos > Reações ao PC**.
+
 ## Telegram
 
 Se você estiver longe do teclado há `ausente_minutos` (15), o que acontecer nesse tempo vai para o seu
@@ -219,7 +224,9 @@ atalho só aparecem na lista de eventos. O `--foto` não abre janela; salva a im
 ## Privacidade
 
 Tudo roda na sua máquina. Com **Procurar espaço vazio** ligado, ele fotografa a faixa de baixo da tela
-só para achar área sem conteúdo: a imagem fica na memória, não é salva nem enviada. O claudinho lê o estado das sessões gravado pelos hooks, o título da conversa e o
+só para achar área sem conteúdo: a imagem fica na memória, não é salva nem enviada. Com **Reações ao PC**
+ligado, ele lê o título da janela do Spotify só para saber se há música: o nome não é guardado nem
+mostrado. O claudinho lê o estado das sessões gravado pelos hooks, o título da conversa e o
 resumo da resposta (do transcript local do Claude Code). Nada sai do computador, a não ser que você ligue o
 Telegram (`telegram_script`) ou o clima (consulta o Open-Meteo com a latitude e a longitude do config).
 

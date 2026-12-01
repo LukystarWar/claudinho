@@ -177,6 +177,10 @@ def quadro(ctx):
         pose.update(props=["copo"], olhar=(-1, 0) if t % 3 < 1.5 else (0, 0))
     elif nome == "guarda_chuva":
         pose.update(props=["guarda_chuva"], olhar=(1, -1) if t % 4 < 2 else (-1, -1))
+    elif nome == "musica":                       # dança mais calma que a do duplo clique
+        lado = alterna(1.5)
+        pose.update(inclinar=1 if lado else -1, pernas="anda", direcao=1 if lado else -1,
+                    olhos="feliz" if t % 4 < 2 else "fechado", dy=-0.5 if alterna(3) else 0)
     elif nome == "leque":
         pose.update(props=["leque"], braco_esq="esq_cima" if alterna(5) else "esq_relogio",
                     olhos="fechado" if t % 3 < 1.8 else "aberto")
@@ -336,6 +340,9 @@ def desenhar(p, x0, y0, px, pose, com_clones=True):
         peca("chapeu")
     if pose["fones"]:
         _fones(corpo, com_chapeu)
+    elif pose["fones_musica"]:
+        _fones(corpo, com_chapeu, arco=BRANCO, concha=VERDE)
+        _notas(pixel, t)
     _props_frente(p, pixel, corpo, pose, t, x0, topo, px)
     if pose["suor"]:
         queda = (t % 1.5) / 1.5
@@ -420,16 +427,27 @@ def _rosto(corpo, pose, escuro=ESCURO):
         corpo(7, 2, ESCURO)
 
 
-def _fones(corpo, com_chapeu):
-    """Não perturbe: fones de ouvido (só as conchas quando há chapéu)."""
+def _notas(pixel, t):
+    """Duas notas musicais subindo à esquerda e sumindo."""
+    for i, col in enumerate((-1.5, -0.5)):
+        sobe = ((t + i * 0.8) % 1.6) / 1.6
+        cor = QColor(BRANCO if i else VERDE)
+        cor.setAlpha(int(255 * (1 - sobe)))
+        lin = 0.5 - sobe * 3 - i
+        for c, dl in ((col, 0), (col + 0.5, 0), (col + 0.5, -0.5), (col + 0.5, -1)):
+            pixel(c, lin + dl, cor, larg=0.5, alt=0.5)
+
+
+def _fones(corpo, com_chapeu, arco=CINZA, concha=VERMELHO):
+    """Fones de ouvido do não perturbe ou da música (só as conchas quando há chapéu)."""
     if not com_chapeu:
         for col in range(3, 11):
-            corpo(col, -1, CINZA)
-        corpo(2, 0, CINZA)
-        corpo(11, 0, CINZA)
+            corpo(col, -1, arco)
+        corpo(2, 0, arco)
+        corpo(11, 0, arco)
     for col in (1, 12):
         corpo(col, 1, ESCURO)
-        corpo(col, 2, VERMELHO)
+        corpo(col, 2, concha)
         corpo(col, 3, ESCURO)
 
 

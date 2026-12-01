@@ -141,6 +141,7 @@ class MundoFalso:
         self.velocidade, self.pausado = 1.0, False
         self.hora = self.dia = self.mes = None       # None: o do relógio virtual
         self.ocioso, self.cheia = 0.0, False
+        self.musica = False
         self.widget = None                           # a TelaWidget, posta por quem monta o sandbox
         self.tela = TelaFalsa(self)
         self.timers = []
@@ -224,6 +225,9 @@ class MundoFalso:
 
     def ocioso_segundos(self):
         return self.ocioso
+
+    def spotify_tocando(self):
+        return self.musica
 
     def cursor(self):
         return QCursor.pos()                         # o cursor é o de verdade: o mascote está debaixo dele

@@ -64,6 +64,7 @@ RECURSOS = {
     "datas": "Datas especiais",
     "compacto": "Balões recolhidos (detalhe no mouse)",
     "movimento": "Movimento (poeira, freada, sentar, paraquedas, queda)",
+    "pc": "Reações ao PC (música no Spotify)",
 }
 PADRAO = {"som": True, "som_pronto": "", "som_atencao": "", "som_info": "", "telegram": False,
           "telegram_script": "", "ausente_minutos": 15, "telegram_intervalo_minutos": 10, "tamanho_pixel": 6,
@@ -76,6 +77,7 @@ PASTA_ROUPAS = RAIZ / "assets" / "roupas"
 ARQUIVO_HISTORICO = "historico.jsonl"
 CLIMA_A_CADA = 30 * 60 * 1000
 CONTEXTO_RELER = 20                        # segundos entre leituras do fim do transcript
+SPOTIFY_A_CADA = 5                         # segundos entre as olhadas no título do Spotify
 NAO_PERTURBE_SEMPRE = float("inf")
 COR_CONTEXTO = ((0.85, QColor("#E8553D")), (0.7, QColor("#E8B86D")), (0.0, QColor("#7FD18B")))
 FESTA_DURA = 6                             # s sem fotografar durante a comemoração
@@ -149,6 +151,7 @@ class Mascote(Movimento, QWidget):
         self.vigia_vazio = rotina.Vigia()
         self.subida, self.x_vazio, self.x_barra = 0, None, None
         self.cena_forcada = ""                            # só o sandbox muda
+        self.musica, self.musica_lida = False, 0.0
         self.armario = roupas.carregar(PASTA_ROUPAS)      # lido uma vez, ao abrir
         self.diagnostico = {}                             # o que a última foto viu (o sandbox mostra)
         self.foto_lida, self.analise, self.analisando, self.geracao = 0.0, None, False, 0
@@ -278,6 +281,12 @@ class Mascote(Movimento, QWidget):
         if self.nao_perturbe_ate and agora >= self.nao_perturbe_ate:
             self.nao_perturbe_ate = 0.0
         evento = self.uso.passo(agora, ocioso)
+        if not self.recurso("pc"):
+            self.musica, self.musica_lida = False, 0.0
+        elif agora - self.musica_lida >= SPOTIFY_A_CADA:
+            self.musica, self.musica_lida = self.mundo.spotify_tocando(), agora
+        if self.musica:
+            self.ultimo_movimento = agora                 # com música ele não vai espiar da borda
         hoje = self.mundo.hoje()
         if evento == "voltou" and self.recurso("ambiente"):
             self.voltou_ts = agora
@@ -721,7 +730,8 @@ class Mascote(Movimento, QWidget):
             freando=self.andando and self.embalo == "freia", freada_ts=self.freada_ts,
             pode_sentar=self.modo != "dentro" and self.espiar == 0 and self.perseguir is None,
             impulso=bool(self.pulo) and self.pulo[3] == "salto" and agora < self.pulo[0],
-            recursos=self.config["recursos"], cena_forcada=self.cena_forcada, **self._traje())
+            recursos=self.config["recursos"], cena_forcada=self.cena_forcada, musica=self.musica,
+            **self._traje())
 
     def _traje(self):
         """O que o armário acrescenta ao contexto; roupa que não existe mais vale "sem roupa"."""
