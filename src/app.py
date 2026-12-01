@@ -12,7 +12,7 @@ import textwrap
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFileSystemWatcher, QLockFile, QPoint, QRectF, Qt
+from PySide6.QtCore import QEvent, QFileSystemWatcher, QLineF, QLockFile, QPoint, QRectF, Qt
 from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QToolTip, QWidget
 
@@ -41,6 +41,8 @@ URGENCIA = {"atencao": 0, "pronto": 1}
 COR_TEXTO_BALAO = QColor("#FFFFFF")
 COR_TEXTO_APAGADO = QColor(255, 255, 255, 200)
 COR_PONTINHOS = QColor("#E8B86D")
+COR_RODAPE = QColor(255, 255, 255, 170)
+VAO = 5                                    # respiro entre título, corpo e rodapé do balão aberto
 LARGURA_BALAO = 300                        # máximo; o título corta no fim e o status fica sempre inteiro
 RECURSOS = {
     "ferramentas": "Animação por ferramenta",
@@ -828,7 +830,7 @@ class Mascote(Movimento, QWidget):
             com_icone = cor in ICONE_ESTADO or cor == "trabalhando"
             esq = folga + (icone_w if com_icone else 0)
             status_w = fmb.horizontalAdvance(status) + 8 if status else 0
-            curto = fm.elidedText(texto, Qt.ElideRight, maximo - esq - status_w - folga)
+            curto = sessoes.cortar(texto, maximo - esq - status_w - folga, fm.horizontalAdvance)
             w = esq + fm.horizontalAdvance(curto) + status_w + folga
             linhas = []
             if compacto and alvo and self._chave(alvo) == self.aberto:
@@ -847,12 +849,20 @@ class Mascote(Movimento, QWidget):
             else:
                 caixa = QRectF(LARGURA - w - 6, base - h, w, h)
             if linhas:
-                largo = min(LARGURA_BALAO, max([w] + [fm.horizontalAdvance(t) + 2 * folga for t in linhas]))
-                alto = h + len(linhas) * fm.height() + 6
+                if alvo[0] == "sessao":                    # o título já abre os detalhes: no cabeçalho,
+                    curto = sessoes.cortar(alvo[1].projeto, maximo - esq - status_w - folga,    # só o projeto
+                                           fm.horizontalAdvance)
+                else:                                      # aviso ou recado: o detalhe é a própria frase,
+                    curto = linhas.pop(0)                  # que passa a ocupar o cabeçalho (sem repetir)
+                w = esq + fm.horizontalAdvance(curto) + status_w + folga
+                largo = min(LARGURA_BALAO, max([w] + [
+                    (fmb if getattr(t, "estilo", "") == "titulo" else fm).horizontalAdvance(t) + 2 * folga
+                    for t in linhas]))
+                alto = h + (self._alturas(linhas, fm.height())[1] + 6 if linhas else 0)
                 x = max(0.0, caixa.right() - largo)
                 caixa = QRectF(x, caixa.bottom() - alto, largo, alto)
             pintura = (caixa, curto, status, cor, alvo, (esq, status_w, h), linhas)
-            if linhas and deitado:
+            if deitado and compacto and alvo and self._chave(alvo) == self.aberto:
                 aberto = pintura
             else:
                 self._balao(p, *pintura, agora)
@@ -864,13 +874,26 @@ class Mascote(Movimento, QWidget):
             self._balao(p, *aberto, agora)
             self.baloes.insert(0, (aberto[0], aberto[4]))  # primeiro no clique também
 
+    @staticmethod
+    def _alturas(linhas, passo):
+        """(y de cada linha abaixo do cabeçalho, altura total), com um respiro entre os blocos."""
+        ys, y, anterior = [], 0, None
+        for linha in linhas:
+            estilo = getattr(linha, "estilo", None)       # texto solto (aviso, recado) não tem blocos
+            if estilo != anterior:
+                y += VAO
+            ys.append(y)
+            y += passo
+            anterior = estilo
+        return ys, y
+
     def _balao(self, p, caixa, texto, status, cor, alvo, medidas, linhas, agora, icone=True):
         """Pinta um balão: cabeçalho de uma linha e, se estiver aberto, as linhas de detalhe."""
         esq, status_w, h = medidas
         folga, icone_w = 9, 17
         fm = QFontMetrics(self.fonte)
         fundo = QColor(FUNDO_ESTADO.get(cor, FUNDO_ESTADO["trabalhando"]))
-        if linhas:
+        if linhas or (alvo and self._chave(alvo) == self.aberto):    # aberto, mesmo com uma linha só
             fundo.setAlpha(255)
         p.setPen(QPen(fundo.darker(140), 1))
         p.setBrush(fundo)
@@ -886,9 +909,17 @@ class Mascote(Movimento, QWidget):
         p.setPen(COR_TEXTO_APAGADO if cor == "trabalhando" else COR_TEXTO_BALAO)
         p.drawText(QRectF(caixa.x() + esq, caixa.y(), caixa.width(), h), Qt.AlignVCenter | Qt.AlignLeft, texto)
         largura = int(caixa.width()) - 2 * folga
-        for i, linha in enumerate(linhas):
-            p.drawText(QRectF(caixa.x() + folga, caixa.y() + h + i * fm.height(), largura, fm.height()),
-                       Qt.AlignVCenter | Qt.AlignLeft, fm.elidedText(linha, Qt.ElideRight, largura))
+        if linhas and alvo and alvo[0] == "sessao":       # risco fino separando o cabeçalho
+            p.setPen(QPen(QColor(255, 255, 255, 60), 1))
+            p.drawLine(QLineF(caixa.x() + folga, caixa.y() + h, caixa.right() - folga, caixa.y() + h))
+        for linha, y in zip(linhas, self._alturas(linhas, fm.height())[0]):
+            estilo = getattr(linha, "estilo", "corpo")
+            fonte = self.fonte_negrito if estilo == "titulo" else self.fonte
+            p.setFont(fonte)
+            p.setPen(COR_RODAPE if estilo == "rodape" else COR_TEXTO_BALAO)
+            p.drawText(QRectF(caixa.x() + folga, caixa.y() + h + y, largura, fm.height()),
+                       Qt.AlignVCenter | Qt.AlignLeft,
+                       sessoes.cortar(linha, largura, QFontMetrics(fonte).horizontalAdvance))
         if status:
             p.setFont(self.fonte_negrito)
             p.setPen(COR_PONTINHOS if cor == "trabalhando" else COR_TEXTO_BALAO)

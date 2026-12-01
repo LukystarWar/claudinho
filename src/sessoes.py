@@ -1,6 +1,7 @@
 """Lê sessões e recados e resume o que o mascote deve mostrar. Sem Qt, para testar."""
 
 import json
+import re
 import textwrap
 import time
 from dataclasses import dataclass
@@ -255,6 +256,20 @@ def duracao(segundos):
     return f"{segundos // 3600} h {segundos % 3600 // 60:02d}"
 
 
+def cortar(texto, maximo, medir):
+    """Encurta até caber em maximo (medido por medir) sem partir palavra: meia palavra vira outra palavra
+    ("pausa" cortada dá o que não se quer ler). Só uma palavra maior que o espaço é cortada no meio."""
+    if medir(texto) <= maximo:
+        return texto
+    fim = len(texto)
+    while fim > 0 and medir(texto[:fim].rstrip() + "…") > maximo:
+        fim -= 1
+    pedaco = texto[:fim]
+    if not texto[fim:fim + 1].isspace() and " " in pedaco:     # parou no meio de uma palavra: volta uma
+        pedaco = pedaco.rsplit(" ", 1)[0]
+    return pedaco.rstrip(" .,;:·-") + "…"
+
+
 def partes_balao(sessao, titulo_conversa="", agora=None, com_tempo=True):
     """Balão em duas partes: (nome, status). O nome pode ser cortado; o status, curto, nunca é."""
     nome = sessao.projeto + (f" · {titulo_conversa}" if titulo_conversa else "")
@@ -284,26 +299,46 @@ def partes_compactas(sessao, titulo_conversa="", agora=None, com_tempo=True, rep
     return nome, partes_balao(sessao, "", agora, com_tempo)[1]
 
 
+class Linha(str):
+    """Linha do balão aberto; o estilo ("titulo", "corpo" ou "rodape") diz como o app a pinta."""
+
+    def __new__(cls, texto, estilo="corpo"):
+        linha = super().__new__(cls, texto)
+        linha.estilo = estilo
+        return linha
+
+
+def sem_marcacao(texto):
+    """O resumo vem em Markdown e já numa linha só: tira o que no balão é só símbolo."""
+    texto = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", texto)           # [texto](endereço) -> texto
+    texto = re.sub(r"```\w*|`|\*\*", "", texto)                         # código e negrito
+    texto = re.sub(r"(^|[.:;!?])(?:\s*(?:#{1,6}|>|[-*•])(?=\s))+", r"\1", texto)   # título, citação, lista
+    return " ".join(texto.split())
+
+
 def detalhes(sessao, titulo_conversa="", agora=None, uso=None, largura=46):
-    """Linhas que aparecem com o mouse em cima do balão."""
-    linhas = [titulo_conversa] if titulo_conversa else []
+    """Linhas que aparecem com o mouse em cima do balão: título, corpo e rodapé."""
+    def bloco(texto, estilo="corpo", linhas=3):
+        return [Linha(t, estilo) for t in textwrap.wrap(texto, largura, max_lines=linhas, placeholder=" …")]
+
+    saida = bloco(titulo_conversa, "titulo", 2)
+    rodape = []
     if sessao.estado == "atencao":
         if sessao.ferramenta not in ("", "AskUserQuestion"):
-            linhas.append(f"permissão: {sessao.ferramenta}")
+            saida += bloco(f"permissão: {sessao.ferramenta}")
         if sessao.detalhe:
-            linhas += textwrap.wrap(f"quer rodar: {sessao.detalhe}", largura, max_lines=3, placeholder=" …")
+            saida += bloco(f"quer rodar: {sessao.detalhe}")
     elif sessao.estado == "pronto":
         if sessao.inicio > 0 and sessao.ts - sessao.inicio >= 1:
-            linhas.append(f"levou {duracao(sessao.ts - sessao.inicio)}")
-        if sessao.resumo:
-            linhas += textwrap.wrap(sessao.resumo, largura, max_lines=3, placeholder=" …")
+            rodape.append(f"levou {duracao(sessao.ts - sessao.inicio)}")
+        saida += bloco(sem_marcacao(sessao.resumo))
     elif sessao.estado == "trabalhando" and sessao.ferramenta:
-        linhas.append(f"última ferramenta: {sessao.ferramenta}")
+        saida += bloco(f"última ferramenta: {sessao.ferramenta}")
     if sessao.tarefas and sessao.tarefas[1]:
-        linhas.append(f"tarefas: {sessao.tarefas[0]} de {sessao.tarefas[1]}")
+        rodape.append(f"tarefas: {sessao.tarefas[0]} de {sessao.tarefas[1]}")
     if uso:
-        linhas.append(f"contexto: {uso[0] // 1000} mil tokens ({uso[1]:.0%})")
-    return linhas
+        rodape.append(f"contexto: {uso[0] // 1000} mil ({uso[1]:.0%})")
+    return saida + bloco(" · ".join(rodape), "rodape", 2)
 
 
 def frase(sessao, titulo_conversa="", agora=None, com_tempo=True):

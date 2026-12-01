@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Alterado (balão aberto)
+- Título em negrito, risco separando o cabeçalho, respiro entre os blocos e rodapé discreto numa linha só
+  (tempo, tarefas e contexto). O resumo aparece sem os símbolos de Markdown.
+
+### Corrigido (balões)
+- O balão recolhido cortava o texto no meio da palavra ("pausa" virava outra palavra). Agora o corte é
+  sempre em palavra inteira.
+- Aviso ou recado aberto com o mouse mostrava a frase cortada e, embaixo, a completa. Agora aparece só a
+  completa.
+- Balão de sessão aberto repetia o título da conversa (cortado no cabeçalho e inteiro embaixo). Aberto, o
+  cabeçalho mostra só o projeto.
+
 ### Alterado (página do projeto)
 - README com novo topo (mascote, selos e algumas cenas, geradas por `scripts/destaque.py`), seção do que
   ele não faz e rodapé só com a marca. Padrão Castro Labs v1.3 (era v1.0). Caminhos locais saíram do

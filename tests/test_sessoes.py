@@ -141,6 +141,20 @@ def test_le_campos_novos_da_sessao(tmp_path):
     assert (s.reacao, s.reacao_ts, s.modo, s.detalhe, s.tarefas) == ("commit", 99.0, "plan", "git push", (2, 5))
 
 
+def test_resumo_sem_simbolos_de_markdown():
+    bruto = "Corrigi o `app.py`. Fica assim: > ✓ **code** · pronto. - **Balão:** ver [o teste](t.py) de __init__"
+    assert sessoes.sem_marcacao(bruto) == ("Corrigi o app.py. Fica assim: ✓ code · pronto. "
+                                           "Balão: ver o teste de __init__")
+    assert sessoes.sem_marcacao("## Pronto: 3 - 1 > 0") == "Pronto: 3 - 1 > 0"
+
+
+def test_detalhes_em_blocos():
+    s = sessoes.Sessao("x", "pronto", "", "code", "", 70.0, inicio=10.0, resumo="Feito.")
+    linhas = sessoes.detalhes(s, "Título", uso=(50000, 0.25))
+    assert [(t.estilo, str(t)) for t in linhas] == [
+        ("titulo", "Título"), ("corpo", "Feito."), ("rodape", "levou 1 min · contexto: 50 mil (25%)")]
+
+
 def test_balao_recolhido():
     s = sessoes.Sessao("x", "trabalhando", "", "code", "Bash", 1.0, inicio=10.0)
     assert sessoes.partes_compactas(s, "Conferência de razão", agora=250.0) == ("code", "4 min")
@@ -149,4 +163,4 @@ def test_balao_recolhido():
     permissao = sessoes.Sessao("x", "atencao", "", "code", "Bash", 1.0)
     assert sessoes.partes_compactas(permissao) == ("code", "permissão")
     assert sessoes.detalhes(permissao, "Título")[:2] == ["Título", "permissão: Bash"]
-    assert sessoes.detalhes(s, uso=(50000, 0.25))[-1] == "contexto: 50 mil tokens (25%)"
+    assert sessoes.detalhes(s, uso=(50000, 0.25))[-1] == "contexto: 50 mil (25%)"
