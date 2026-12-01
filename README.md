@@ -96,6 +96,12 @@ tem **Não perturbe** (30 min, 1 h ou até desligar: só os balões vermelhos ap
 fones de ouvido), **Últimas tarefas** (as 10 últimas, clicar abre o VS Code), **Placar de hoje**,
 **Iniciar com o Windows** e **Silenciar**.
 
+## Armário
+
+No menu **Armário** você veste o mascote (config `roupa`). Os mini claudinhos usam a mesma roupa. Roupa com
+chapéu esconde os chapéus de data e de cena; para vê-los, ligue **Manter chapéus automáticos**. Cada roupa é
+um arquivo em `assets/roupas/<grupo>/` com retângulos e cores (formato em `src/roupas.py`).
+
 ## Telegram
 
 Se você estiver longe do teclado há `ausente_minutos` (15), o que acontecer nesse tempo vai para o seu
@@ -229,6 +235,9 @@ Projeto independente, **sem vínculo com a Anthropic**. "Claude" e "Claude Code"
 o visual do mascote é inspirado no Clawd, o mascote do Claude Code. Código sob licença [MIT](LICENSE); a
 licença cobre o código, não dá direito sobre marcas ou personagens de terceiros. Feito com o Claude Code
 (código escrito com IA, decisões e revisão humanas).
+
+As roupas em `assets/roupas/personagens/` são arte de fã, como homenagem: não são oficiais, não têm vínculo
+com os donos dos personagens, ficam fora da licença MIT e são retiradas a pedido.
 
 ---
 

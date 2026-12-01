@@ -21,6 +21,7 @@ import cenas
 import desenho
 import efeitos
 import rotina
+import roupas
 import sessoes
 from hook import pasta_dados
 from movimento import ANDAR_A_CADA, Movimento
@@ -68,9 +69,10 @@ PADRAO = {"som": True, "som_pronto": "", "som_atencao": "", "som_info": "", "tel
           "telegram_script": "", "ausente_minutos": 15, "telegram_intervalo_minutos": 10, "tamanho_pixel": 6,
           "atalho": "ctrl+alt+c", "fim_expediente": 18, "pausa_minutos": 50, "aniversario": "",
           "latitude": -9.97, "longitude": -67.81, "contexto_limite": 0, "onde": "rodape", "rodapes": {},
-          "mini_onde": "padrao"}
+          "mini_onde": "padrao", "roupa": "", "chapeus_automaticos": False}
 MINI_ONDE = {"padrao": "Esconder no espaço vazio e na barra", "sempre": "Mostrar em todos os lugares"}
 PASTA_SONS = RAIZ / "assets" / "sons"      # som_* vazio no config usa o 8-bit daqui
+PASTA_ROUPAS = RAIZ / "assets" / "roupas"
 ARQUIVO_HISTORICO = "historico.jsonl"
 CLIMA_A_CADA = 30 * 60 * 1000
 CONTEXTO_RELER = 20                        # segundos entre leituras do fim do transcript
@@ -147,6 +149,7 @@ class Mascote(Movimento, QWidget):
         self.vigia_vazio = rotina.Vigia()
         self.subida, self.x_vazio, self.x_barra = 0, None, None
         self.cena_forcada = ""                            # só o sandbox muda
+        self.armario = roupas.carregar(PASTA_ROUPAS)      # lido uma vez, ao abrir
         self.diagnostico = {}                             # o que a última foto viu (o sandbox mostra)
         self.foto_lida, self.analise, self.analisando, self.geracao = 0.0, None, False, 0
         self.fonte = QFont("Segoe UI", 9)
@@ -718,7 +721,12 @@ class Mascote(Movimento, QWidget):
             freando=self.andando and self.embalo == "freia", freada_ts=self.freada_ts,
             pode_sentar=self.modo != "dentro" and self.espiar == 0 and self.perseguir is None,
             impulso=bool(self.pulo) and self.pulo[3] == "salto" and agora < self.pulo[0],
-            recursos=self.config["recursos"], cena_forcada=self.cena_forcada)
+            recursos=self.config["recursos"], cena_forcada=self.cena_forcada, **self._traje())
+
+    def _traje(self):
+        """O que o armário acrescenta ao contexto; roupa que não existe mais vale "sem roupa"."""
+        return {"roupa": self.armario.get(self.config["roupa"]),
+                "chapeus_automaticos": self.config["chapeus_automaticos"]}
 
     def paintEvent(self, _evento):
         agora = self.mundo.agora()
@@ -760,7 +768,8 @@ class Mascote(Movimento, QWidget):
                 continue
             ctx = cenas.Contexto(estado="trabalhando", t=agora + i * 1.7, desde=s.inicio,
                                  ferramenta=s.ferramenta if s.evento == "PostToolUse" else "",
-                                 ferramenta_ts=s.ts + i * 1.7, recursos=sem_extras)
+                                 ferramenta_ts=s.ts + i * 1.7, recursos=sem_extras,
+                                 roupa=(getattr(self, "pose", None) or {}).get("roupa"))   # a mesma do grande
             desenho.desenhar(p, x, y, mpx, desenho.quadro(ctx), com_clones=False)
             self.caixas_minis.append(QRectF(x, y, mw, mh))
             self.minis.append((QRectF(x, y + desenho.FOLGA * mpx, mw, mh - desenho.FOLGA * mpx), s))
@@ -1098,6 +1107,43 @@ class Mascote(Movimento, QWidget):
         self.mundo.salvar_chave("mini_onde", valor)
         self.update()
 
+    def _vestir(self, chave, valor):
+        self.config[chave] = valor
+        self.mundo.salvar_chave(chave, valor)
+        self.update()
+
+    def _miniatura(self, roupa):
+        imagem = QPixmap(16 * 3, 15 * 3)
+        imagem.fill(Qt.transparent)
+        p = QPainter(imagem)
+        desenho.desenhar(p, 3, 0, 3, desenho.quadro(cenas.Contexto(t=4.0, roupa=roupa)), com_clones=False)
+        p.end()
+        return QIcon(imagem)
+
+    def _menu_armario(self, submenu):
+        atual = self.config["roupa"] if self.config["roupa"] in self.armario else ""
+
+        def item(menu, chave, nome, roupa):
+            acao = QAction(self._miniatura(roupa), nome + ("  ✓" if chave == atual else ""), menu)
+            acao.triggered.connect(lambda _=False: self._vestir("roupa", chave))
+            menu.addAction(acao)
+
+        item(submenu, "", "Sem roupa", None)
+        for grupo, titulo in roupas.GRUPOS.items():
+            do_grupo = sorted(((r["nome"], c, r) for c, r in self.armario.items() if r["grupo"] == grupo),
+                              key=lambda x: x[0])
+            if not do_grupo:
+                continue
+            vestido = any(chave == atual for _, chave, _ in do_grupo)
+            menu = submenu.addMenu(titulo + ("  ✓" if vestido else ""))
+            for nome, chave, roupa in do_grupo:
+                item(menu, chave, nome, roupa)
+        submenu.addSeparator()
+        manter = QAction("Manter chapéus automáticos", submenu, checkable=True,
+                         checked=self.config["chapeus_automaticos"])
+        manter.toggled.connect(lambda v: self._vestir("chapeus_automaticos", v))
+        submenu.addAction(manter)
+
     def _preencher_menu(self, menu):
         menu.clear()
         menu.addAction("Dispensar avisos", self.dispensar)
@@ -1115,6 +1161,7 @@ class Mascote(Movimento, QWidget):
         atalho.setEnabled(False)
         menu.addAction(atalho)
         menu.addSeparator()
+        self._menu_armario(menu.addMenu("Armário"))
         lugar = menu.addMenu("Onde ficar")
         for chave, nome in rotina.ONDE.items():
             acao = QAction(nome, lugar, checkable=True, checked=self.config["onde"] == chave)

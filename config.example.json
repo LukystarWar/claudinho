@@ -9,6 +9,8 @@
   "ausente_minutos": 15,
   "telegram_intervalo_minutos": 10,
   "tamanho_pixel": 6,
+  "roupa": "",
+  "chapeus_automaticos": false,
   "atalho": "ctrl+alt+c",
   "fim_expediente": 18,
   "pausa_minutos": 50,

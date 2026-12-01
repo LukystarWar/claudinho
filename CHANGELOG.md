@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Adicionado (armário)
+- Submenu **Armário** com roupas lidas de `assets/roupas/` (config `roupa`) e a opção **Manter chapéus
+  automáticos** (config `chapeus_automaticos`). 22 roupas: 13 genéricas e 9
+  personagens. Mini claudinhos usam a mesma.
+- Personagens são arte de fã, não oficial, fora da licença MIT e retirados a pedido: exceção à regra de
+  arte de terceiros, decidida pelo autor em 01/12/2026.
+
 ### Alterado (balão aberto)
 - Título em negrito, risco separando o cabeçalho, respiro entre os blocos e rodapé discreto numa linha só
   (tempo, tarefas e contexto). O resumo aparece sem os símbolos de Markdown.

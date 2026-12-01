@@ -185,7 +185,19 @@ def quadro(ctx):
     if (ctx.olhar_mouse and nome in ("respirando", "olhar", "acenando", "carinho", "sentado")
             and pose["olhos"] == "aberto"):
         pose["olhar"] = ctx.olhar_mouse
+    _vestir(pose, ctx)
     return pose
+
+
+def _vestir(pose, ctx):
+    """Decide quem fica na cabeça e no rosto: a roupa do armário ou os enfeites automáticos."""
+    roupa = ctx.roupa
+    chapeu = bool(roupa and roupa["chapeu"]) and "guarda_chuva" not in pose["props"]
+    if chapeu and pose["chapeu"] and not ctx.chapeus_automaticos:
+        pose["chapeu"] = None
+    if roupa and (roupa["rosto"] or roupa["olhos"]):
+        pose["oculos"] = False
+    pose.update(roupa=roupa, chapeu_roupa=chapeu and not pose["chapeu"])
 
 
 PASSO_LEITURA = 0.35                             # segundos por palavra
@@ -251,12 +263,13 @@ def caixa_pintada(pose, x0, y0, px, largura, altura):
     return QRectF(esq, topo, direita - esq, base - topo) if base else QRectF()
 
 
-def _clones(p, x0, y0, px, t):
+def _clones(p, x0, y0, px, t, roupa=None):
     """Cena de subagente: claudinhos iguais ao grande digitando à esquerda (os que cabem na janela)."""
     for i, (x, y, _w, _h) in enumerate(caixas_dos_clones(x0, y0, px)):
         if x < 0:
             continue
-        ctx = cenas.Contexto("trabalhando", t + i * 0.37, t - 1, recursos={"extras": False, "ferramentas": False})
+        ctx = cenas.Contexto("trabalhando", t + i * 0.37, t - 1, roupa=roupa,
+                             recursos={"extras": False, "ferramentas": False})
         desenhar(p, x, y, max(2, px // 2), quadro(ctx), com_clones=False)
 
 
@@ -266,7 +279,7 @@ def desenhar(p, x0, y0, px, pose, com_clones=True):
     Mini claudinho é pintado com com_clones=False: nunca há mini dentro de mini.
     """
     if com_clones and "clones" in pose["props"]:
-        _clones(p, x0, y0, px, pose["t"])
+        _clones(p, x0, y0, px, pose["t"], pose.get("roupa"))
     p.setRenderHint(p.RenderHint.Antialiasing, False)
     p.setPen(Qt.NoPen)
     t = pose["t"]
@@ -275,35 +288,54 @@ def desenhar(p, x0, y0, px, pose, com_clones=True):
     tremor = random.Random(pose["glitch"]) if pose["glitch"] is not None else None
     inclinar = pose["inclinar"]
 
-    def pixel(col, lin, cor, base=None, dx_extra=0.0):
+    def pixel(col, lin, cor, base=None, dx_extra=0.0, larg=1, alt=1):
         dx = dy = 0.0
         if tremor and tremor.random() < 0.22:   # desconjuntar: pixels escapam do lugar
             dx, dy = tremor.choice((-0.5, 0.5, 0)), tremor.choice((-0.5, 0.5, 0))
         p.setBrush(cor)
         p.drawRect(QRectF(x0 + (col + dx + dx_extra) * px,
-                          (topo if base is None else base) + (lin + dy) * px, px, px))
+                          (topo if base is None else base) + (lin + dy) * px, larg * px, alt * px))
 
     corpo = lambda col, lin, cor: pixel(col, lin, cor, dx_extra=inclinar)
+    roupa = pose.get("roupa")
+
+    def peca(nome, esticar=False):
+        for col, lin, larg, alt, cor in roupa[nome] if roupa else ():
+            if esticar:                          # achatado: o tronco alarga junto com o corpo
+                col, larg = 1 + (col - 2) * 1.2, larg * 1.2
+            pixel(col, lin, QColor(cor), dx_extra=inclinar, larg=larg, alt=alt)
+
+    def tinta(chave, padrao):
+        return QColor(roupa[chave]) if roupa and roupa[chave] else padrao
 
     _props_atras(pixel, pose, t)
     linhas, colunas = (range(1, 7), range(1, 13)) if pose["achatado"] else (range(0, 7), range(2, 12))
     for lin in linhas:
         for col in colunas:
             corpo(col, lin, LARANJA)
-    _pernas(pixel, pose, t, chao)
+    peca("tronco", esticar=pose["achatado"])
+    _pernas(pixel, pose, t, chao, tinta("calca", LARANJA), tinta("sapato", LARANJA))
+    manga = tinta("manga", LARANJA)
     for col, lin in BRACOS[pose["braco_esq"]] + BRACOS[pose["braco_dir"]]:
-        corpo(col, lin, LARANJA)
+        corpo(col, lin, manga if col in (1, 12) else LARANJA)     # a mão continua laranja
 
     if pose["rosto"] == "monitor":
         _monitor(corpo, t)
     elif pose["rosto"] == "terminal":
         _terminal(corpo, t)
     else:
-        _rosto(corpo, pose)
+        if not pose["boca"]:
+            peca("rosto")                        # máscara e visor ficam atrás dos olhos
+        _rosto(corpo, pose, tinta("cor_olhos", ESCURO))
+        if pose["olhos"] == "aberto" and not pose["boca"]:
+            peca("olhos")
+    com_chapeu = bool(pose["chapeu"] or pose.get("chapeu_roupa"))
     if pose["chapeu"]:
         _chapeu(corpo, pose["chapeu"])
+    elif pose.get("chapeu_roupa"):
+        peca("chapeu")
     if pose["fones"]:
-        _fones(corpo, bool(pose["chapeu"]))
+        _fones(corpo, com_chapeu)
     _props_frente(p, pixel, corpo, pose, t, x0, topo, px)
     if pose["suor"]:
         queda = (t % 1.5) / 1.5
@@ -329,11 +361,11 @@ def linhas_da_perna(dy, levantado=0):
     return linhas
 
 
-def _pernas(pixel, pose, t, chao):
+def _pernas(pixel, pose, t, chao, calca=LARANJA, sapato=LARANJA):
     for i, col in enumerate(PERNAS):
         if pose["pernas"] == "sentado":          # só o pé (a linha 7 fica atrás do corpo), balançando
             dx = 0.5 if (int(t * 2.4) + i) % 2 == 0 else -0.5
-            pixel(col + dx, 8, LARANJA, base=chao)
+            pixel(col + dx, 8, sapato, base=chao)
             continue
         dx = lin_extra = 0
         if pose["pernas"] == "balanca":
@@ -345,34 +377,34 @@ def _pernas(pixel, pose, t, chao):
             dx = 0.5 * pose["direcao"]
         elif pose["pe_batendo"] and col == 10:
             lin_extra = -1
-        for lin in linhas_da_perna(pose["dy"], lin_extra):
-            pixel(col + dx, lin, LARANJA, base=chao)
+        for i_lin, lin in enumerate(linhas_da_perna(pose["dy"], lin_extra)):
+            pixel(col + dx, lin, calca if i_lin else sapato, base=chao)     # a primeira é o pé
 
 
-def _rosto(corpo, pose):
+def _rosto(corpo, pose, escuro=ESCURO):
     dx, dy = pose["olhar"]
     for col in OLHOS:
         if pose["olhos"] == "aberto":
-            corpo(col + dx, 2 + dy, ESCURO)
-            corpo(col + dx, 3 + dy, ESCURO)
+            corpo(col + dx, 2 + dy, escuro)
+            corpo(col + dx, 3 + dy, escuro)
         elif pose["olhos"] == "feliz":           # ^ ^
-            corpo(col - 1, 3, ESCURO)
-            corpo(col, 2, ESCURO)
-            corpo(col + 1, 3, ESCURO)
+            corpo(col - 1, 3, escuro)
+            corpo(col, 2, escuro)
+            corpo(col + 1, 3, escuro)
         elif pose["olhos"] == "arregalado":
             for c, l in ((col, 2), (col + 1, 2), (col, 3), (col + 1, 3)):
-                corpo(c - (1 if col == OLHOS[0] else 0), l, ESCURO)
+                corpo(c - (1 if col == OLHOS[0] else 0), l, escuro)
             corpo(col - (1 if col == OLHOS[0] else 0), 2, BRANCO)
         elif pose["olhos"] == "x":               # x_x
             for c, l in ((col - 1, 1.5), (col + 1, 1.5), (col, 2.5), (col - 1, 3.5), (col + 1, 3.5)):
-                corpo(c, l, ESCURO)
+                corpo(c, l, escuro)
         elif pose["olhos"] == "dor":             # > <
             ponta = 1 if col == OLHOS[0] else -1
             for c, l in ((col - ponta, 2), (col, 2.5), (col - ponta, 3)):
-                corpo(c, l, ESCURO)
+                corpo(c, l, escuro)
         else:                                    # fechados: um tracinho
-            corpo(col - 1, 3, ESCURO)
-            corpo(col, 3, ESCURO)
+            corpo(col - 1, 3, escuro)
+            corpo(col, 3, escuro)
         if pose["olheiras"]:
             corpo(col, 4, LARANJA_ESCURO)
     if pose["boca"]:
@@ -502,7 +534,7 @@ def _lupa_leitura(pixel, corpo, pose, t):
 
 def _nuvem(pixel, pose, t):
     """Teste falhou: nuvenzinha cinza chovendo em cima da cabeça."""
-    base = -4 if pose["chapeu"] else -2
+    base = -4 if pose["chapeu"] or pose.get("chapeu_roupa") else -2
     for col in range(4, 10):
         pixel(col, base - 1, CINZA_CLARO)
     for col in range(5, 9):
@@ -738,7 +770,7 @@ def _enfeite(p, x0, topo, px, pose):
     fonte = QFont("Segoe UI", max(6, int(px * (1.8 if enfeite == "zz" else 3.2))))
     fonte.setBold(True)
     p.setFont(fonte)
-    base = topo - (3 * px if pose["chapeu"] else 0)  # o chapéu empurra o enfeite para cima
+    base = topo - (3 * px if pose["chapeu"] or pose.get("chapeu_roupa") else 0)  # o chapéu empurra o enfeite para cima
     if enfeite == "zz":
         p.setPen(CINZA_CLARO)
         sobe = (pose["t"] % 2.0) * px

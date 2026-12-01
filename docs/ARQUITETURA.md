@@ -13,6 +13,7 @@ script qualquer ──> falar.py ───────────────�
                         ├─ cenas.py     Contexto -> nome da cena + enfeites              (puro)
                         ├─ rotina.py    pausa, bom dia, arremesso, clima, datas, olhar  (puro)
                         ├─ movimento.py como ele se mexe: chão, passeio, voo, tombo (mixin do Mascote)
+                        ├─ roupas.py    lê e valida assets/roupas/*/*.json                    (puro)
                         ├─ desenho.py   pose -> pixels (corpo, rosto, acessórios, mini claudinhos)
                         ├─ efeitos.py   confete, fogos e poeira
                         └─ mundo.py     tela, janelas, cursor, relógio, timers, arquivos e efeitos (self.mundo)

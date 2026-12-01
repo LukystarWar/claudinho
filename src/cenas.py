@@ -79,6 +79,8 @@ class Contexto:
     paraquedas: bool = False         # numa descida alta, de guarda-chuva
     caindo: bool = False             # a janela de baixo sumiu
     cena_forcada: str = ""           # só o sandbox usa: mostra esta cena e ignora o resto
+    roupa: dict | None = None        # do armário (roupas.py)
+    chapeus_automaticos: bool = False  # o chapéu da data ou da cena entra no lugar do da roupa
     recursos: dict = field(default_factory=dict)
 
     def ligado(self, chave):
