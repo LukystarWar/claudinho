@@ -342,7 +342,7 @@ def detalhes(sessao, titulo_conversa="", agora=None, uso=None, largura=46):
 
 
 def frase(sessao, titulo_conversa="", agora=None, com_tempo=True):
-    """Texto do balão e do Telegram: "projeto · título: pronto em 12 min ✓"."""
+    """Frase de uma sessão: "projeto · título: pronto em 12 min ✓"."""
     nome = sessao.projeto + (f" · {titulo_conversa}" if titulo_conversa else "")
     if sessao.estado == "trabalhando":
         if not com_tempo:
@@ -359,3 +359,35 @@ def frase(sessao, titulo_conversa="", agora=None, com_tempo=True):
             return f"{nome}: pede permissão ({sessao.ferramenta})"
         return f"{nome}: precisa de você"
     return f"{nome}: {'parado há muito tempo' if sessao.estado == 'parado' else 'aberta'}"
+
+
+RESUMO_NO_TELEGRAM = 150
+
+
+def mensagem_telegram(itens, titulo_de, com_tempo=True):
+    """Mensagem agrupada, um bloco por aviso. Usa **negrito** e "> " (citação), que o script formata."""
+    blocos = ["🤖 claudinho"]
+    for item in itens:
+        if isinstance(item, Recado):
+            blocos.append(f"💬 {sem_marcacao(item.texto)}")
+            continue
+        citacao = ""
+        if item.estado == "pronto":
+            icone, status = "✅", "pronto"
+            gasto = item.ts - item.inicio if item.inicio > 0 else 0
+            if com_tempo and gasto >= 1:
+                status += f" em {duracao(gasto)}"
+            citacao = cortar(sem_marcacao(item.resumo), RESUMO_NO_TELEGRAM, len) if item.resumo else ""
+        elif item.ferramenta == "AskUserQuestion":
+            icone, status = "🔔", "tem uma pergunta"
+        else:
+            icone = "🔔"
+            status = f"pede permissão ({item.ferramenta})" if item.ferramenta else "precisa de você"
+            comando = " ".join(item.detalhe.split()).replace("`", "'")
+            if comando:                               # ** num comando viraria negrito: vai como código
+                citacao = "quer rodar: " + (f"`{comando}`" if "**" in comando else comando)
+        linhas = [f"{icone} **{item.projeto}** · {status}", sem_marcacao(titulo_de(item))]
+        if citacao:
+            linhas.append(f"> {citacao}")
+        blocos.append("\n".join(l for l in linhas if l))
+    return "\n\n".join(blocos)

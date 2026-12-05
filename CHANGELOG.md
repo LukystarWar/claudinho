@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/). Versioname
 
 ## [Não lançado]
 
+### Alterado (Telegram)
+- Mensagem mais fácil de ler: um bloco por aviso, com ícone (🔔 precisa de você, ✅ pronto, 💬 recado), projeto
+  em negrito, título da conversa e resumo em citação, sem símbolos de Markdown e cortado em palavra inteira.
+- Pedido de permissão agora mostra o comando que espera aprovação.
+- A mensagem passa a usar `**negrito**` e `> citação`; script de Telegram sem suporte mostra os símbolos.
+
 ### Alterado (música)
 - Menu **Ouvir música com** (config `musica_com`): headset maior, com microfone, caixa de som no chão ou
   **Alternar sozinho** (troca a cada 2 minutos). Na

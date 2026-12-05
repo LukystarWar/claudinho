@@ -421,15 +421,8 @@ class Mascote(Movimento, QWidget):
                                        self.config["telegram_intervalo_minutos"] * 60)
         if not enviar:
             return
-        linhas = []
-        for item in enviar:
-            if isinstance(item, sessoes.Recado):
-                linhas.append(f"💬 {item.texto}")
-                continue
-            linhas.append(self._frase(item, agora))
-            if item.estado == "pronto" and item.resumo:
-                linhas.append(f"    {item.resumo[:150]}")
-        if self.mundo.telegram(self.config["telegram_script"], "🤖 claudinho\n" + "\n".join(linhas)):
+        texto = sessoes.mensagem_telegram(enviar, self._titulo, com_tempo=self.recurso("titulo_tempo"))
+        if self.mundo.telegram(self.config["telegram_script"], texto):
             self.telegrafados |= {i.chave for i in enviar}
             self.ultimo_telegram = agora
 

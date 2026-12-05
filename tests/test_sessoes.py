@@ -89,6 +89,29 @@ def test_telegram_agrupado():
     assert [i.id for i in sessoes.para_telegram(novo, enviados, 900, 1700.0, 1000.0, **args)] == ["c"]
 
 
+def test_mensagem_do_telegram_em_blocos():
+    pronto = sessoes.Sessao("a", "pronto", "", "loja", "", 730.0, inicio=10.0,
+                            resumo="Fiz as **22 roupas** em `roupas.py`. " + "palavra " * 40)
+    permissao = sessoes.Sessao("b", "atencao", "", "site", "Bash", 800.0, detalhe="git  status")
+    pergunta = sessoes.Sessao("c", "atencao", "", "app", "AskUserQuestion", 800.0, detalhe="x")
+    recado = sessoes.Recado("r", "build  terminou", "info", 800.0, 900.0)
+    titulos = {"a": "Armário"}
+    texto = sessoes.mensagem_telegram([permissao, pronto, pergunta, recado], lambda s: titulos.get(s.id, ""))
+    cabecalho, b, a, c, r = texto.split("\n\n")
+    assert cabecalho == "🤖 claudinho"
+    assert b == "🔔 **site** · pede permissão (Bash)\n> quer rodar: git status"
+    linha, titulo, resumo = a.split("\n")
+    assert (linha, titulo) == ("✅ **loja** · pronto em 12 min", "Armário")
+    assert resumo.startswith("> Fiz as 22 roupas em roupas.py.") and resumo.endswith("palavra…")
+    assert len(resumo) <= sessoes.RESUMO_NO_TELEGRAM + 2
+    assert c == "🔔 **app** · tem uma pergunta"
+    assert r == "💬 build terminou"
+    curinga = sessoes.Sessao("d", "atencao", "", "site", "Bash", 800.0, detalhe="ls src/**/*.py")
+    assert "> quer rodar: `ls src/**/*.py`" in sessoes.mensagem_telegram([curinga], lambda s: "")
+    sem_tempo = sessoes.mensagem_telegram([pronto], lambda s: "", com_tempo=False)
+    assert "✅ **loja** · pronto\n> " in sem_tempo
+
+
 def test_frase_com_titulo_e_tempo():
     s = sessoes.Sessao("x", "trabalhando", "", "contabil", "", 100.0, inicio=10.0)
     assert sessoes.frase(s, "Conferência", agora=250.0) == "contabil · Conferência  ⋯ 4 min"

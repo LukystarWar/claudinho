@@ -112,7 +112,9 @@ No modo não perturbe ele não dança. Desliga no menu **Recursos > Reações ao
 
 Se você estiver longe do teclado há `ausente_minutos` (15), o que acontecer nesse tempo vai para o seu
 bot pelo script indicado em `telegram_script` (desligado por padrão), agrupado em no máximo uma mensagem a cada
-`telegram_intervalo_minutos` (10), com o resumo da resposta.
+`telegram_intervalo_minutos` (10). Cada aviso vem num bloco, com o projeto, o título da conversa e o resumo
+da resposta (ou o comando que espera permissão, que pode conter dados sensíveis). A mensagem usa
+`**negrito**` e `> citação`: o seu script é quem converte para a formatação do Telegram.
 
 ## Recados de qualquer script
 
